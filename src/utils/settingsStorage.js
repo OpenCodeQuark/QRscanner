@@ -45,12 +45,12 @@ export async function saveSettings(settings) {
 
 /**
  * Load saved theme preference
- * @returns {Promise<string>} Theme name ('Dark', 'Light', or 'System')
+ * @returns {Promise<string>} Theme name ('Dark', 'Light', 'System', or 'Dynamic')
  */
 export async function loadTheme() {
     try {
         const theme = await AsyncStorage.getItem(THEME_KEY);
-        return ['Dark', 'Light', 'System'].includes(theme) ? theme : 'System';
+        return ['Dark', 'Light', 'System', 'Dynamic'].includes(theme) ? theme : 'System';
     } catch (error) {
         console.error('Error loading theme:', error);
         return 'System';

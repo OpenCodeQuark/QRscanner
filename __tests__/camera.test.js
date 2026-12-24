@@ -1,8 +1,14 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import {AppState} from 'react-native';
+import {AppState, Platform, PermissionsAndroid} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Camera, useCameraDevices} from 'react-native-vision-camera';
 import {isAppForeground, useCameraPermission, useBackCameraDevice} from '../src/utils/camera';
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(),
+  setItem: jest.fn(),
+}));
 
 jest.mock('react-native-vision-camera', () => ({
   Camera: {
@@ -13,6 +19,7 @@ jest.mock('react-native-vision-camera', () => ({
   useCameraDevices: jest.fn(),
 }));
 
+const originalPlatform = Platform.OS;
 let listeners;
 let renderer;
 let observed;
@@ -29,6 +36,9 @@ function Probe({refreshKey = 0}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  Platform.OS = 'ios';
+  AsyncStorage.getItem.mockResolvedValue(null);
+  AsyncStorage.setItem.mockResolvedValue(undefined);
   listeners = new Set();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
     listeners.add(callback);
@@ -43,6 +53,7 @@ afterEach(async () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
     renderer = null;
   }
+  Platform.OS = originalPlatform;
   jest.restoreAllMocks();
 });
 
@@ -103,4 +114,33 @@ test('foreground and manual retry re-enumerate devices while permission stays gr
     renderer.update(<Probe refreshKey={1} />);
   });
   expect(observed.device).toBe(back);
+});
+
+test('Android requests on first startup even if the camera initially reports denied', async () => {
+  Platform.OS = 'android';
+  jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
+  Camera.getCameraPermissionStatus.mockReturnValue('denied');
+  Camera.requestCameraPermission.mockResolvedValue('granted');
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Probe />);
+  });
+  expect(observed.permission).toBe(true);
+  expect(Camera.requestCameraPermission).toHaveBeenCalledTimes(1);
+  expect(AsyncStorage.setItem).toHaveBeenCalledWith('@camera_permission_requested', '1');
+});
+
+test('Android does not automatically re-prompt after a prior denial', async () => {
+  Platform.OS = 'android';
+  const check = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
+  AsyncStorage.getItem.mockResolvedValue('1');
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Probe />);
+  });
+  expect(observed.permission).toBe(false);
+  expect(Camera.requestCameraPermission).not.toHaveBeenCalled();
+  check.mockResolvedValue(true);
+  await ReactTestRenderer.act(async () => {
+    listeners.forEach(callback => callback('active'));
+  });
+  expect(observed.permission).toBe(true);
 });

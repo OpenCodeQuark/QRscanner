@@ -1,4 +1,4 @@
-# ScanivoQR 1.0.7 optimization and QA
+# ScanivoQR 1.0.8 optimization and QA
 
 Baseline from public GitHub release 1.0.6 (build 7), decimal MB:
 - ARM64: 28.02 MB
@@ -18,7 +18,7 @@ cd android
 ./gradlew :app:assembleRelease
 ```
 
-For unsigned local verification only, append `-PscanivoqrAllowUnsignedRelease=true` to each command. Production releases still require the configured signing environment and validate the generated certificates and APK metadata. No signing credential, version, or application ID changes are needed to retry the failed 1.0.7 release.
+For unsigned local verification only, append `-PscanivoqrAllowUnsignedRelease=true` to each command. Production releases still require the configured signing environment and validate the generated certificates and APK metadata. Signing credentials and the application ID remain unchanged.
 
 ## Device acceptance checklist
 1. Fresh install: open scanner, grant first camera permission, scan without restarting.
@@ -27,7 +27,9 @@ For unsigned local verification only, append `-PscanivoqrAllowUnsignedRelease=tr
 4. Scan QR and supported barcodes; cancel gallery picker then scan again, import valid/invalid images, toggle flashlight.
 5. Check history, result actions, settings, developer credit, light/dark mode and large text on small and large screens.
 6. Test signed APK update from GitHub 1.0.6; test Play update through the same track. Do not cross-update different signing certificates.
-7. Scan a valid UPI QR from camera, Gallery and History: review the payee, ID and optional amount directly below the raw result. Tap Open in UPI App once; Android should show the system chooser, including when a default handler exists. Check cancel, no compatible app, and invalid QR. Confirm the app never submits payment automatically.
-8. Check native alignment, unsigned build verification, release signer fingerprint and version metadata. No change to production signing credentials or application ID.
+7. Scan a valid UPI QR from camera, Gallery and History: review only the payee and UPI ID below the raw result; copy the ID via its copy icon. Tap Open in UPI App once; Android opens the default app if set, otherwise shows its standard resolver. Check cancel, no compatible app, and invalid QR. Confirm the app never submits payment automatically.
+8. Verify zoom +/- and tap the displayed ratio to reset to neutral; verify hardware limits.
+9. On Android 12+, select Dynamic theme, change wallpaper/system accent and light/dark mode, then return. Check contrast and status bar; older Android and iOS retain regular themes.
+10. Check native alignment, unsigned build verification, release signer fingerprint and version metadata. No change to production signing credentials or application ID.
 
 This change is intentionally on a separate branch. Device tests and actual size reductions require verification before merging.

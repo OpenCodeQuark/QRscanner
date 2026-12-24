@@ -26,7 +26,7 @@ export default function SettingsScreen() {
   const [soundOn, setSoundOn] = useState(true);
   const [vibrationOn, setVibrationOn] = useState(true);
 
-  const { theme, setTheme, colors } = useContext(ThemeContext);
+  const { theme, setTheme, colors, dynamicAvailable } = useContext(ThemeContext);
   const styles = getStyles(colors);
 
   // Load settings on mount
@@ -92,7 +92,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.themeRow}>
-              {['Dark', 'Light', 'System'].map(item => (
+              {(dynamicAvailable ? ['Light', 'Dark', 'System', 'Dynamic'] : ['Light', 'Dark', 'System']).map(item => (
                 <Pressable
                   key={item}
                   accessibilityRole="button"
@@ -100,6 +100,7 @@ export default function SettingsScreen() {
                   onPress={() => setTheme(item)}
                   style={[
                     styles.themeBtn,
+                    {flexBasis: dynamicAvailable ? '44%' : 0},
                     theme === item && styles.themeBtnActive,
                   ]}>
                   <Text
@@ -112,6 +113,9 @@ export default function SettingsScreen() {
                 </Pressable>
               ))}
             </View>
+            {theme === 'Dynamic' && (
+              <Text style={styles.dynamicHint}>Uses your Android system colors (Material You).</Text>
+            )}
           </View>
         </Section>
 
@@ -296,6 +300,7 @@ const getStyles = colors =>
 
     themeRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       backgroundColor: colors.switchOff,
       borderRadius: wp(3),
       padding: wp(1),
@@ -303,7 +308,7 @@ const getStyles = colors =>
     },
 
     themeBtn: {
-      flex: 1,
+      flexGrow: 1,
       paddingVertical: 12,
       minHeight: 44,
       borderRadius: 10,
@@ -317,6 +322,8 @@ const getStyles = colors =>
       fontWeight: '600',
       color: colors.textSecondary,
     },
+
+    dynamicHint: {color: colors.textSecondary, fontSize: 12, margin: 8},
 
     themeTextActive: { color: colors.primary },
 
