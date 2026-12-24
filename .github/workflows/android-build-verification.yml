@@ -14,11 +14,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  signing-readiness:
+    name: Organization signing readiness
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check signing secrets (names only)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing signing secret: $name"
+              missing=1
+            else
+              echo "$name: available"
+            fi
+          done
+          if (( missing )); then
+            echo "::error::Check organization secret access policy for OpenCodeQuark/QRscanner."
+            exit 1
+          fi
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -38,7 +69,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease -PscanivoqrAllowUnsignedRelease=true
       - name: Verify release outputs
         run: |
           test -s android/app/build/outputs/bundle/release/app-release.aab

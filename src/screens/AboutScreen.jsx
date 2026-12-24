@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Linking,
   Share,
+  Platform,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ThemeContext } from '../theme/ThemeContext';
@@ -93,11 +94,22 @@ export default function AboutScreen({ navigation }) {
         {/* FEATURES */}
         <Section title="Key Features" colors={colors}>
           <FeatureRow icon="qr-code-scanner" text="9+ QR code types supported" colors={colors} />
+          {Platform.OS === 'android' && <FeatureRow icon="photo-library" text="Scan QR codes from gallery" colors={colors} />}
           <FeatureRow icon="history" text="Automatic scan history" colors={colors} />
           <FeatureRow icon="smartphone" text="Smart type detection" colors={colors} />
           <FeatureRow icon="palette" text="Dark & Light themes" colors={colors} />
           <FeatureRow icon="offline-bolt" text="Works offline" colors={colors} />
           <FeatureRow icon="lock" text="Privacy-focused design" colors={colors} />
+        </Section>
+
+        <Section title="Developer Credits" colors={colors}>
+          <Text style={styles.cardText}>
+            Originally developed by i-nirbhay10. This project is maintained by OpenCodeQuark.
+          </Text>
+          <ActionLink icon="person" label="Original Developer — i-nirbhay10" colors={colors}
+            onPress={() => openLink('https://github.com/i-nirbhay10')} />
+          <ActionLink icon="code" label="Original ScanivoQR Repository" colors={colors}
+            onPress={() => openLink('https://github.com/i-nirbhay10/ScanivoQR')} noDivider />
         </Section>
 
         {/* CONNECT */}
@@ -112,7 +124,7 @@ export default function AboutScreen({ navigation }) {
             icon="code"
             label="Source Repository"
             colors={colors}
-            onPress={() => openLink('https://github.com/OpenCodeQuark/ScanivoQR')}
+            onPress={() => openLink('https://github.com/OpenCodeQuark/QRscanner')}
           />
           <ActionLink
             icon="share"

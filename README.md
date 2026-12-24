@@ -2,13 +2,16 @@
 
 A modern, feature-rich QR code and barcode scanner built with React Native. Scan QR codes, save history, and interact with multiple content types including URLs, emails, phone numbers, Wi-Fi networks, and more.
 
-Version: **1.0.4 (Build 5)** · React Native 0.79.2 · Private project
+Version: **1.0.4 (Build 5)** · React Native 0.79.2 · Public repository
+
+This project is a fork of [i-nirbhay10/ScanivoQR](https://github.com/i-nirbhay10/ScanivoQR), originally developed by [i-nirbhay10](https://github.com/i-nirbhay10). Maintained by OpenCodeQuark.
 
 ## ✨ Features
 
 ### Core Scanning
 - **Fast QR/Barcode Recognition** - Instant scanning with ML Kit barcode scanning
 - **Multi-Format Support** - Detects 9+ content types automatically
+- **Gallery QR Scanning (Android)** - Select an image or screenshot using the system picker; QR decoding happens on-device without broad storage permissions.
 - **Flashlight Control** - Built-in torch support for low-light scanning
 - **Live Camera Feed** - Real-time preview with animated laser scanning line
 
@@ -68,8 +71,8 @@ _Screenshots coming soon_
 
 1. **Clone the repository**
 ```bash
-git clone <repository-url>
-cd ScanivoQR
+git clone https://github.com/OpenCodeQuark/QRscanner.git
+cd QRscanner
 ```
 
 2. **Install dependencies**
@@ -134,7 +137,7 @@ ScanivoQR/
 
 ### Camera Permissions
 
-The app requires camera permissions to scan QR codes. Permissions are requested automatically on first launch.
+Camera permission is required for live scanning. Android gallery scanning works without camera permission, using the system image picker and no broad media/storage permission.
 
 **Android**: Permissions are declared in `AndroidManifest.xml`
 **iOS**: Camera usage description is in `Info.plist`
@@ -208,18 +211,19 @@ Uses Prettier with configuration in `.prettierrc.js`
 
 ## 📝 License
 
-Private project. All rights reserved.
+Public source repository; no additional license is granted by this README. Respect the original project's licensing and copyright.
 
 ## 👥 Authors
 
-Development Team
+- Original developer: [i-nirbhay10](https://github.com/i-nirbhay10)
+- Maintainer: [OpenCodeQuark](https://github.com/OpenCodeQuark)
 
 ## 🆘 Support
 
 For help and support:
 - Check the in-app Help screen
 - Review the Privacy Policy
-- Project: https://github.com/OpenCodeQuark/ScanivoQR
+- Project: https://github.com/OpenCodeQuark/QRscanner
 - Website: https://OpenCodeQuark.org
 
 ## 🗺️ Roadmap
@@ -228,7 +232,7 @@ Planned features:
 - [ ] QR code generation
 - [ ] Batch scanning
 - [ ] History export (CSV/JSON)
-- [ ] Gallery image scanning
+- [x] Gallery image scanning (Android)
 - [ ] Analytics dashboard
 - [ ] Custom QR styling
 

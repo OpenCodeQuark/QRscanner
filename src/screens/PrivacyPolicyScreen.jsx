@@ -37,7 +37,8 @@ export default function PrivacyPolicyScreen({ navigation }) {
           <Text style={styles.text}>
             • We access your device's camera solely to scan QR codes and barcodes{'\n'}
             • No photos or videos are captured, stored, or transmitted{'\n'}
-            • Camera access is only active when you're actively using the scanner
+            • Camera access is only active when you're actively using the scanner{'\n'}
+            • On Android, you can select a QR image using the system picker; only the selected image is decoded on-device. The app does not upload or retain that image.
           </Text>
 
           <Text style={styles.subtitle}>Scan History</Text>
