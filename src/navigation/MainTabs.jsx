@@ -26,23 +26,22 @@ export default function MainTabs() {
           backgroundColor: colors.cardDark,
           borderTopColor: colors.divider,
           borderTopWidth: 1,
-          height: hp(6),
-          paddingBottom: hp(1.5),
+          minHeight: hp(7),
         },
 
         tabBarItemStyle: {
           paddingVertical: hp(0.5),
         },
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
 
         tabBarLabelStyle: {
           fontSize: rf(1.2),
-          fontWeight: '700',
+          fontWeight: '600',
         },
 
-        tabBarIcon: ({color, focused}) => {
+        tabBarIcon: ({color}) => {
           let icon;
 
           if (route.name === 'Scan') icon = 'qr-code-scanner';

@@ -1,12 +1,12 @@
 /**
  * Mobile-First Color Palette & Theme Configuration
- * Optimized for small screens with modern, vibrant design
+ * Optimized for small screens with a calm, balanced design
  */
 
 // === BRAND COLORS ===
-const PRIMARY = '#6366f1'; // Softer indigo (better mobile readability)
-const PRIMARY_LIGHT = '#818cf8';
-const PRIMARY_DARK = '#4f46e5';
+const PRIMARY = '#507C80'; // Muted teal
+const PRIMARY_LIGHT = '#78A4A7';
+const PRIMARY_DARK = '#386267';
 
 // === NEUTRAL COLORS ===
 const WHITE = '#ffffff';
@@ -20,20 +20,20 @@ export const lightColors = {
   primaryDark: PRIMARY_DARK,
 
   // Backgrounds
-  backgroundDark: '#fafafa',
-  backgroundLight: '#ffffff',
-  cardDark: '#ffffff',
-  cardLight: '#f5f5f5',
+  backgroundDark: '#F0F3F4',
+  backgroundLight: '#F9FAFA',
+  cardDark: '#F9FAFA',
+  cardLight: '#E8EDEE',
 
   // Text
-  textPrimary: '#18181b',
-  textSecondary: '#71717a',
-  textTertiary: '#a1a1aa',
+  textPrimary: '#253139',
+  textSecondary: '#65757B',
+  textTertiary: '#84969C',
 
   // UI Elements
-  divider: '#e4e4e7',
-  iconBg: '#eef2ff',
-  switchOff: '#d4d4d8',
+  divider: '#D8E1E3',
+  iconBg: '#DFEBEB',
+  switchOff: '#C3D0D2',
 
   // Utility
   white: WHITE,
@@ -51,25 +51,25 @@ export const lightColors = {
 // === DARK THEME ===
 export const darkColors = {
   // Brand
-  primary: PRIMARY,
-  primaryLight: PRIMARY_LIGHT,
+  primary: '#91BCC0',
+  primaryLight: '#B5D4D5',
   primaryDark: PRIMARY_DARK,
 
   // Backgrounds
-  backgroundDark: '#09090b',
-  backgroundLight: '#18181b',
-  cardDark: '#18181b',
-  cardLight: '#27272a',
+  backgroundDark: '#202A31',
+  backgroundLight: '#29353D',
+  cardDark: '#29353D',
+  cardLight: '#35424A',
 
   // Text
-  textPrimary: '#fafafa',
-  textSecondary: '#a1a1aa',
-  textTertiary: '#71717a',
+  textPrimary: '#E8EEEE',
+  textSecondary: '#B5C3C7',
+  textTertiary: '#93A5AA',
 
   // UI Elements
-  divider: '#27272a',
-  iconBg: '#1e1b4b',
-  switchOff: '#3f3f46',
+  divider: '#35424A',
+  iconBg: '#344B51',
+  switchOff: '#53646B',
 
   // Utility
   white: WHITE,

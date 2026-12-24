@@ -1,6 +1,6 @@
 {
   "name": "ScanivoQR",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -10,7 +10,6 @@
     "test": "jest"
   },
   "dependencies": {
-    "@mgcrea/vision-camera-barcode-scanner": "^0.12.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
     "@react-navigation/bottom-tabs": "^7.2.0",
@@ -26,8 +25,7 @@
     "react-native-screens": "^4.15.4",
     "react-native-sound": "^0.13.0",
     "react-native-vector-icons": "^10.3.0",
-    "react-native-vision-camera": "^4.7.3",
-    "react-native-worklets-core": "^1.6.2"
+    "react-native-vision-camera": "^4.7.3"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
