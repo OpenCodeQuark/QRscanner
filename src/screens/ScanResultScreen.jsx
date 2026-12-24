@@ -8,8 +8,6 @@ import {
   Linking,
   Share,
   Alert,
-  NativeModules,
-  Platform,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ThemeContext } from '../theme/ThemeContext';
@@ -85,19 +83,10 @@ export default function ScanResultScreen() {
       return;
     }
     try {
-      // Always use Android's OS chooser, even when a default UPI app exists.
-      // Other platforms use their own URL handoff behavior.
-      if (Platform.OS === 'android') {
-        await NativeModules.UpiLauncher.openChooser(uri);
-      } else {
-        await Linking.openURL(uri);
-      }
-    } catch (error) {
-      if (Platform.OS !== 'android' || error?.code === 'NO_UPI_APP') {
-        Alert.alert('No supported UPI app', 'Install a UPI payment app or copy the payment details.');
-      } else {
-        Alert.alert('Unable to open UPI apps', 'Try again or copy the payment details.');
-      }
+      // Send the regular VIEW intent: Android chooses its default app or resolver.
+      await Linking.openURL(uri);
+    } catch (_) {
+      Alert.alert('No supported UPI app', 'Install a UPI payment app or copy the payment details.');
     }
   };
 
@@ -147,36 +136,29 @@ export default function ScanResultScreen() {
           </View>
         </View>
 
-        {qrInfo?.type === 'upi' && (
+        {qrInfo?.type === 'upi' && upiSummary && (
           <View style={styles.card}>
             <Text style={styles.upiTitle}>Review payment details</Text>
-            {upiSummary ? (
-              <>
-                {!!upiSummary.payeeName && (
-                  <View style={styles.upiRow}>
-                    <Text style={styles.upiLabel}>Payee</Text>
-                    <Text style={styles.upiValue} selectable>{upiSummary.payeeName}</Text>
-                  </View>
-                )}
-                <View style={styles.upiRow}>
-                  <Text style={styles.upiLabel}>UPI ID</Text>
-                  <Text style={styles.upiValue} selectable>{upiSummary.upiId}</Text>
-                </View>
-                <View style={styles.upiRow}>
-                  <Text style={styles.upiLabel}>Requested amount</Text>
-                  <Text style={styles.upiValue} selectable>
-                    {upiSummary.amount
-                      ? `${upiSummary.currency} ${upiSummary.amount}`
-                      : 'Enter amount in your UPI app'}
-                  </Text>
-                </View>
-                <Text style={styles.upiCaption}>
-                  Details are from the QR code. Verify the recipient and amount in your UPI app before paying.
-                </Text>
-              </>
-            ) : (
-              <Text style={styles.upiCaption}>This QR code does not contain a valid UPI payment address.</Text>
-            )}
+            <View style={styles.upiRow}>
+              <Text style={styles.upiLabel}>Payee</Text>
+              <Text style={styles.upiValue} selectable>{upiSummary.payeeName || '—'}</Text>
+            </View>
+            <View style={[styles.upiRow, styles.upiIdRow]}>
+              <View style={styles.upiIdContent}>
+                <Text style={styles.upiLabel}>UPI ID</Text>
+                <Text style={styles.upiValue} selectable>{upiSummary.upiId}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Copy UPI ID"
+                style={styles.upiCopy}
+                onPress={() => {
+                  Clipboard.setString(upiSummary.upiId);
+                  ToastNotification.success('UPI ID copied');
+                }}>
+                <MaterialIcons name="content-copy" size={20} color={colors.primary} />
+              </Pressable>
+            </View>
           </View>
         )}
 
@@ -282,32 +264,13 @@ export default function ScanResultScreen() {
 const getStyles = colors =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.backgroundDark },
-    upiTitle: {
-      color: colors.textPrimary,
-      fontSize: 18,
-      fontWeight: '700',
-      marginBottom: 12,
-    },
-    upiRow: {
-      paddingVertical: 8,
-      gap: 4,
-    },
-    upiLabel: {
-      color: colors.textSecondary,
-      fontSize: 13,
-    },
-    upiValue: {
-      color: colors.textPrimary,
-      fontSize: 16,
-      fontWeight: '500',
-    },
-    upiCaption: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 19,
-      marginTop: 12,
-    },
-
+    upiTitle: {color: colors.textPrimary, fontSize: 14, fontWeight: '600', marginBottom: 8},
+    upiRow: {paddingVertical: 4, gap: 3, flexWrap: 'wrap'},
+    upiLabel: {color: colors.textSecondary, fontSize: 12},
+    upiValue: {color: colors.textPrimary, fontSize: 13, fontWeight: '500'},
+    upiIdRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap'},
+    upiIdContent: {flex: 1, minWidth: 0, gap: 3},
+    upiCopy: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
     content: {
       paddingHorizontal: wp(4),
       paddingTop: hp(3),

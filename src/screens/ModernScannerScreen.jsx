@@ -25,7 +25,9 @@ import {
   responsiveHeight as hp,
   responsiveWidth as wp,
 } from 'react-native-responsive-dimensions';
-import { isAppForeground, useCameraPermission, useBackCameraDevice } from '../utils/camera';
+import { isAppForeground, useBackCameraDevice } from '../utils/camera';
+import { CameraPermissionContext } from '../theme/CameraPermissionContext';
+import { getZoomBounds, clampZoom, stepZoom } from '../utils/zoom';
 import { useFeedback } from '../utils/feedback';
 import { interpretGalleryScan } from '../utils/galleryScan';
 import { firstScannableValue } from '../utils/liveScan';
@@ -47,9 +49,13 @@ export default function ModernScannerScreen() {
   const isFocused = useIsFocused();
   const isFocusedRef = useRef(isFocused);
 
-  const hasPermission = useCameraPermission();
+  const hasPermission = useContext(CameraPermissionContext);
   const device = useBackCameraDevice(hasPermission, cameraGeneration);
   const triggerFeedback = useFeedback();
+  const [selectedZoom, setSelectedZoom] = useState(null);
+  const zoomBounds = getZoomBounds(device);
+  const zoom = clampZoom(selectedZoom, zoomBounds);
+  const zoomAvailable = zoomBounds.max - zoomBounds.min > 0.01;
 
   useFocusEffect(
     useCallback(() => {
@@ -239,6 +245,7 @@ export default function ModernScannerScreen() {
         style={StyleSheet.absoluteFillObject}
         device={device}
         isActive={isCameraEnabled}
+        zoom={zoom}
         torch={torchOn && device.hasTorch ? 'on' : 'off'}
       />
 
@@ -258,6 +265,31 @@ export default function ModernScannerScreen() {
       {/* BOTTOM CONTROLS */}
       <View style={styles.bottomContent}>
         <Text style={styles.instructionText}>Point at a QR code or barcode</Text>
+
+        {zoomAvailable && (
+          <View style={styles.zoomRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom out"
+              disabled={zoom <= zoomBounds.min + 0.001 || galleryBusy}
+              style={[styles.zoomButton, zoom <= zoomBounds.min + 0.001 && styles.disabledButton]}
+              onPress={() => setSelectedZoom(current => stepZoom(current, -1, zoomBounds))}>
+              <MaterialIcons name="remove" size={22} color="#fff" />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Reset zoom"
+              style={styles.zoomValueButton} onPress={() => setSelectedZoom(null)}>
+              <Text style={styles.zoomValue}>{(zoom / zoomBounds.neutral).toFixed(1)}x</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom in"
+              disabled={zoom >= zoomBounds.max - 0.001 || galleryBusy}
+              style={[styles.zoomButton, zoom >= zoomBounds.max - 0.001 && styles.disabledButton]}
+              onPress={() => setSelectedZoom(current => stepZoom(current, 1, zoomBounds))}>
+              <MaterialIcons name="add" size={22} color="#fff" />
+            </Pressable>
+          </View>
+        )}
 
         {/* SCAN CONTROLS */}
         <View style={styles.actionRow}>
@@ -411,6 +443,10 @@ const getStyles = colors =>
       fontWeight: '600',
     },
 
+    zoomRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8},
+    zoomButton: {width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'},
+    zoomValueButton: {minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
+    zoomValue: {color: '#fff', fontSize: 14, fontWeight: '600'},
     actionRow: {
       flexDirection: 'row',
       justifyContent: 'center',

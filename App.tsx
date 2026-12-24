@@ -1,17 +1,20 @@
 import 'react-native-gesture-handler';
 import React, {useContext} from 'react';
 import {StatusBar} from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import RootNavigator from './src/navigation/RootNavigator';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, ThemeContext } from './src/theme/ThemeContext';
+import { CameraPermissionProvider } from './src/theme/CameraPermissionContext';
 import { ToastNotification } from './src/components/ToastNotification';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <ThemedApp />
+        <CameraPermissionProvider>
+          <ThemedApp />
+        </CameraPermissionProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -19,11 +22,17 @@ export default function App() {
 
 
 function ThemedApp() {
-  const {colors} = useContext(ThemeContext);
+  const {colors, isDark} = useContext(ThemeContext);
+  const baseTheme = isDark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {...baseTheme, colors: {...baseTheme.colors,
+    primary: colors.primary, background: colors.backgroundDark,
+    card: colors.cardDark, text: colors.textPrimary, border: colors.divider,
+    notification: colors.error,
+  }};
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: colors.backgroundDark}} edges={['top', 'right', 'left', 'bottom']}>
-      <StatusBar barStyle={colors.backgroundDark === '#F5F7F7' ? 'dark-content' : 'light-content'} />
-      <NavigationContainer>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <NavigationContainer theme={navigationTheme}>
         <RootNavigator />
       </NavigationContainer>
       <ToastNotification />

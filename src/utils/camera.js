@@ -1,11 +1,15 @@
 import {Camera, useCameraDevices} from 'react-native-vision-camera';
-import {AppState} from 'react-native';
+import {AppState, Platform, PermissionsAndroid} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useEffect, useState} from 'react';
 
 export const isAppForeground = state =>
   state === 'active' || state == null;
 
 const isGranted = status => status === 'granted' || status === 'authorized';
+const CAMERA_PROMPT_KEY = '@camera_permission_requested';
+
+const readAndroidPermission = () => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
 
 // null means permission is still being checked (not denied).
 export const useCameraPermission = () => {
@@ -14,26 +18,46 @@ export const useCameraPermission = () => {
   useEffect(() => {
     let mounted = true;
     let requesting = false;
+    let initialized = false;
+    let refreshing = false;
+    let appState = AppState.currentState;
 
-    // VisionCamera v4 status reads are synchronous. Ignore foreground events
-    // while Android's permission dialog is open; its result is authoritative.
-    const refresh = () => {
-      if (!mounted || requesting) return;
+    const refresh = async () => {
+      if (!mounted || requesting || refreshing) return;
+      refreshing = true;
       try {
-        setHasPermission(isGranted(Camera.getCameraPermissionStatus()));
+        const granted = Platform.OS === 'android'
+          ? await readAndroidPermission()
+          : isGranted(Camera.getCameraPermissionStatus());
+        if (mounted && !requesting) setHasPermission(granted);
       } catch (_) {
-        setHasPermission(false);
+        if (mounted && !requesting) setHasPermission(false);
+      } finally {
+        refreshing = false;
       }
     };
 
     const initialize = async () => {
+      if (!mounted || initialized || requesting || !isAppForeground(appState)) return;
       requesting = true;
       try {
-        let status = Camera.getCameraPermissionStatus();
-        if (status === 'not-determined') {
-          status = await Camera.requestCameraPermission();
+        let granted = Platform.OS === 'android'
+          ? await readAndroidPermission()
+          : isGranted(Camera.getCameraPermissionStatus());
+        if (Platform.OS === 'android') {
+          // Android may report "denied" even before the first request.
+          // Persist a marker so a refusal is not automatically prompted on every launch.
+          const prompted = await AsyncStorage.getItem(CAMERA_PROMPT_KEY).catch(() => null);
+          if (!mounted || !isAppForeground(appState)) return;
+          if (!granted && !prompted) {
+            granted = isGranted(await Camera.requestCameraPermission());
+          }
+          if (!prompted) await AsyncStorage.setItem(CAMERA_PROMPT_KEY, '1').catch(() => {});
+        } else if (!granted && Camera.getCameraPermissionStatus() === 'not-determined') {
+          granted = isGranted(await Camera.requestCameraPermission());
         }
-        if (mounted) setHasPermission(isGranted(status));
+        initialized = true;
+        if (mounted) setHasPermission(granted);
       } catch (_) {
         if (mounted) setHasPermission(false);
       } finally {
@@ -42,7 +66,11 @@ export const useCameraPermission = () => {
     };
 
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
+      appState = state;
+      if (state === 'active') {
+        if (initialized) refresh();
+        else initialize();
+      }
     });
     initialize();
 
