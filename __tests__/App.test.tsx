@@ -15,6 +15,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({children}: {children: React.ReactNode}) => children,
 }));
 jest.mock('../src/theme/ThemeContext', () => ({
+  ThemeContext: jest.requireActual('react').createContext({colors: {backgroundDark: '#F5F7F7'}}),
   ThemeProvider: ({children}: {children: React.ReactNode}) => children,
 }));
 jest.mock('../src/navigation/RootNavigator', () => ({

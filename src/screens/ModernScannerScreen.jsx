@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  BackHandler,
   Platform,
   AppState,
   Linking,
@@ -94,7 +93,7 @@ export default function ModernScannerScreen() {
 
       triggerFeedback('success');
 
-      navigation.replace('ScanResult', {
+      navigation.push('ScanResult', {
         value,
         timestamp: Date.now(),
         source: 'camera',
@@ -116,7 +115,7 @@ export default function ModernScannerScreen() {
       if (!isFocusedRef.current) return;
       if (result.status === 'success') {
         triggerFeedback('success');
-        navigation.replace('ScanResult', {
+        navigation.push('ScanResult', {
           value: result.value,
           timestamp: Date.now(),
           source: 'gallery',
@@ -211,7 +210,7 @@ export default function ModernScannerScreen() {
           <Pressable
             accessibilityRole="button"
             style={styles.permissionButton}
-            onPress={() => Linking.openSettings()}>
+            onPress={() => Linking.openSettings().catch(() => Alert.alert('Unable to open Settings'))}>
             <MaterialIcons name="settings" color="#fff" size={hp(2.5)} />
             <Text style={styles.actionLabel}>Open Settings</Text>
           </Pressable>
@@ -245,14 +244,7 @@ export default function ModernScannerScreen() {
       </View>
 
       {/* HEADER */}
-      <AppHeader
-        title="QR Scanner"
-        leftIcon="close"
-        onLeftPress={() => {
-          if (Platform.OS === 'android') BackHandler.exitApp();
-          else navigation.goBack();
-        }}
-      />
+      <AppHeader title="Scan" />
 
       {/* BOTTOM CONTROLS */}
       <View style={styles.bottomContent}>
@@ -264,10 +256,7 @@ export default function ModernScannerScreen() {
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.instructionText}>
-              Align QR code within the frame
-            </Text>
-            <Text style={styles.subInstruction}>
-              Scanning will happen automatically
+              Point at a QR code or barcode
             </Text>
           </View>
         </View>
@@ -297,7 +286,7 @@ export default function ModernScannerScreen() {
               accessibilityRole="button"
               accessibilityLabel="Toggle flashlight"
               accessibilityState={{checked: torchOn, disabled: galleryBusy}}
-              onPress={() => setTorchOn(!torchOn)}>
+              onPress={() => setTorchOn(previous => !previous)}>
               <MaterialIcons
                 name={torchOn ? 'flashlight-off' : 'flashlight-on'}
                 size={hp(3)}
@@ -308,7 +297,7 @@ export default function ModernScannerScreen() {
                   styles.actionLabel,
                   torchOn && { color: '#365F64' },
                 ]}>
-                {torchOn ? 'Torch On' : 'Flashlight'}
+                {torchOn ? 'Torch on' : 'Flashlight'}
               </Text>
             </Pressable>
           )}
@@ -330,22 +319,23 @@ const getStyles = colors =>
       alignItems: 'center',
       marginTop: hp(3),
       gap: wp(2),
-      paddingVertical: hp(1.5),
+      minHeight: 48,
+      paddingVertical: 12,
       paddingHorizontal: wp(5),
-      borderRadius: wp(3.5),
+      borderRadius: 12,
       backgroundColor: colors.primary,
     },
 
     loadingText: {
       color: colors.textPrimary,
-      fontSize: rf(1.9),
+      fontSize: 18,
       fontWeight: '600',
       marginTop: hp(1.5),
     },
 
     loadingSubtext: {
       color: colors.textSecondary,
-      fontSize: rf(1.4),
+      fontSize: 14,
       marginTop: hp(0.5),
       textAlign: 'center',
     },
@@ -373,10 +363,7 @@ const getStyles = colors =>
       position: 'absolute',
       width: wp(9),
       height: wp(9),
-      borderColor: colors.primary,
-      shadowColor: colors.primary,
-      shadowOpacity: 0,
-      elevation: 0,
+      borderColor: '#D3EFEF',
     },
 
     topLeft: {
@@ -417,7 +404,7 @@ const getStyles = colors =>
       left: 0,
       right: 0,
       paddingHorizontal: wp(5),
-      gap: hp(2.5),
+      gap: 12,
     },
 
     instructionBox: {
@@ -470,7 +457,7 @@ const getStyles = colors =>
 
     actionLabel: {
       color: '#fff',
-      fontSize: rf(1.5),
+      fontSize: 14,
       fontWeight: '600',
     },
   });

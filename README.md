@@ -2,7 +2,7 @@
 
 A modern, feature-rich QR code and barcode scanner built with React Native. Scan QR codes, save history, and interact with multiple content types including URLs, emails, phone numbers, Wi-Fi networks, and more.
 
-Version: **1.0.4 (Build 5)** · React Native 0.79.2 · Public repository
+Version: **1.0.6 (Build 7)** · React Native 0.79.2 · Public repository
 
 This project is a fork of [i-nirbhay10/ScanivoQR](https://github.com/i-nirbhay10/ScanivoQR), originally developed by [i-nirbhay10](https://github.com/i-nirbhay10). Maintained by OpenCodeQuark.
 
@@ -13,7 +13,7 @@ This project is a fork of [i-nirbhay10/ScanivoQR](https://github.com/i-nirbhay10
 - **Multi-Format Support** - Detects 9+ content types automatically
 - **Gallery QR Scanning (Android)** - Select an image or screenshot using the system picker; QR decoding happens on-device without broad storage permissions.
 - **Flashlight Control** - Built-in torch support for low-light scanning
-- **Live Camera Feed** - Real-time preview with animated laser scanning line
+- **Live Camera Feed** - Real-time native camera preview with a simple framing guide
 
 ### Content Type Detection
 Automatically detects and handles:
@@ -47,10 +47,10 @@ Context-aware action buttons based on scanned content:
 - **Theme Support** - Dark, Light, and System themes with persistence
 - **Sound Effects** - Optional scan success sounds
 - **Haptic Feedback** - Customizable vibration patterns
-- **Auto-open Links** - Configurable automatic URL opening
+- **Explicit Actions** - Links and payments open only after a user action
 
 ### User Experience
-- Professional dark theme UI with vibrant accent colors
+- Minimal light, dark and system themes
 - Smooth animations and transitions
 - Responsive design using dimensional scaling
 - Toast notifications for user feedback
@@ -148,7 +148,7 @@ All user preferences are stored locally using AsyncStorage:
 - Theme selection (Dark/Light/System)
 - Sound on/off
 - Vibration on/off
-- Auto-open links setting
+- Explicit actions for scanned links
 
 ### History Storage
 
@@ -169,7 +169,7 @@ Scan history is stored locally with:
 
 ### Camera & Scanning
 - `react-native-vision-camera` (4.7.3)
-- `@mgcrea/vision-camera-barcode-scanner` (0.12.3)
+- VisionCamera native CodeScanner and Android ML Kit for gallery images
 
 ### UI & Styling
 - `react-native-vector-icons` (10.3.0)
@@ -185,7 +185,7 @@ Scan history is stored locally with:
 ## 🎨 Theming
 
 The app supports three theme modes:
-- **Dark** - Premium dark theme with vibrant accents (`#5925f4`)
+- **Dark** - Muted dark theme with teal accents
 - **Light** - Clean light theme for daytime use
 - **System** - Automatically follows device preference
 
@@ -237,6 +237,13 @@ Planned features:
 - [ ] Custom QR styling
 
 ## 📄 Changelog
+
+### Version 1.0.6 (December 2026)
+- Dynamic release metadata, certificate diagnostics, Android API 36 target
+- Cleaner scanner, result, history and settings UI; safer local history and QR actions
+
+### Version 1.0.5 (December 2026)
+- Native camera scanner and softer UI
 
 ### Version 1.0.4 (December 2026)
 - UPI QR handoff with explicit review and improved scan history

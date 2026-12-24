@@ -53,7 +53,9 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Read release metadata
+        run: node scripts/release-metadata.cjs
       - run: npm ci
       - run: |
           npm run lint
@@ -90,6 +92,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
       - name: Verify signed artifacts and upload certificate
         env:
+          PINNED_UPLOAD_CERT: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/scanivoqr-release.jks
@@ -97,7 +100,15 @@ jobs:
           set -euo pipefail
           AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
+          python3 scripts/check-native-alignment.py "$AAB"
           EXPECTED_CERT=$(keytool -exportcert -keystore "$ANDROID_KEYSTORE_PATH" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          # An optional public fingerprint pins the registered Play upload certificate.
+          if [[ -n "${PINNED_UPLOAD_CERT:-}" ]]; then
+            PINNED=$(printf '%s' "$PINNED_UPLOAD_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+            [[ "$PINNED" =~ ^[0-9a-f]{64}$ && "$PINNED" == "$EXPECTED_CERT" ]] || { echo "::error::Configured key differs from pinned upload certificate"; exit 1; }
+          else
+            echo "::warning::Set repository variable ANDROID_UPLOAD_CERT_SHA256 to pin the Play upload certificate."
+          fi
           jarsigner -verify "$AAB"
           AAB_CERT=$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile "$AAB" | awk '/SHA256:/ {gsub(":", "", $2); print tolower($2)}')
           grep -Fxq "$EXPECTED_CERT" <<< "$AAB_CERT" || { echo "::error::AAB signer mismatch"; exit 1; }
@@ -107,21 +118,24 @@ jobs:
             test -s "$APK"
             APK_CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK")
             grep -Fiq "certificate SHA-256 digest: $EXPECTED_CERT" <<< "$APK_CERT" || { echo "::error::APK signer mismatch"; exit 1; }
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='5' versionName='1.0.4'"
-            cp "$APK" "release-assets/scanivoqr-1.0.4-$(basename "$APK")"
+            BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+            grep -Fq "package: name='$APPLICATION_ID' versionCode='$BUILD' versionName='$VERSION'" <<< "$BADGING" || { echo "::error::APK package/version mismatch"; exit 1; }
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$APK"
+            cp "$APK" "release-assets/scanivoqr-$VERSION-$(basename "$APK")"
             count=$((count + 1))
           done < <(find android/app/build/outputs/apk/release -name '*release*.apk' -print0)
           test "$count" -gt 0
-          cp "$AAB" release-assets/scanivoqr-1.0.4.aab
+          cp "$AAB" "release-assets/scanivoqr-$VERSION.aab"
+          printf 'Package: %s\nVersion: %s\nBuild: %s\nAPK/AAB signer certificate SHA-256: %s\n' "$APPLICATION_ID" "$VERSION" "$BUILD" "$EXPECTED_CERT" > release-assets/SIGNING-CERTIFICATE.txt
           (cd release-assets && sha256sum *.apk *.aab > SHA256SUMS.txt)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create android-v1.0.4 release-assets/* \
+          gh release create "android-v$VERSION" release-assets/* \
             --target "$GITHUB_SHA" \
-            --title "ScanivoQR 1.0.4 (Build 5)" \
-            --notes "Signed APK and AAB; version 1.0.4, build 5. Source archives are provided by GitHub." \
+            --title "ScanivoQR $VERSION (Build $BUILD)" \
+            --notes "Signed APK and AAB; version $VERSION, build $BUILD. GitHub APKs use the upload certificate; Play-installed apps may require the Play app signing certificate. Source archives are provided by GitHub." \
             --latest
       - name: Remove signing key
         if: always()

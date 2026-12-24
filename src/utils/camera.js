@@ -40,21 +40,7 @@ export const useCameraPermission = () => {
 
 export const useBackCameraDevice = hasPermission => {
   const devices = useCameraDevices();
-  const [device, setDevice] = useState(null);
-
-  useEffect(() => {
-    if (!hasPermission) {
-      setDevice(null);
-      return;
-    }
-    const backCamera = Array.isArray(devices)
-      ? devices.find(camera => camera.position === 'back')
-      : devices?.back;
-    const frontCamera = Array.isArray(devices)
-      ? devices.find(camera => camera.position === 'front')
-      : devices?.front;
-    setDevice(backCamera || frontCamera || null);
-  }, [hasPermission, devices]);
-
-  return device;
+  if (!hasPermission) return null;
+  return devices.find(camera => camera.position === 'back') ||
+    devices.find(camera => camera.position === 'front') || null;
 };

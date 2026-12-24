@@ -4,7 +4,7 @@
  */
 
 // === BRAND COLORS ===
-const PRIMARY = '#507C80'; // Muted teal
+const PRIMARY = '#38676B'; // Muted teal
 const PRIMARY_LIGHT = '#78A4A7';
 const PRIMARY_DARK = '#386267';
 
@@ -16,18 +16,19 @@ const BLACK = '#000000';
 export const lightColors = {
   // Brand
   primary: PRIMARY,
+  onPrimary: '#FFFFFF',
   primaryLight: PRIMARY_LIGHT,
   primaryDark: PRIMARY_DARK,
 
   // Backgrounds
-  backgroundDark: '#F0F3F4',
-  backgroundLight: '#F9FAFA',
-  cardDark: '#F9FAFA',
+  backgroundDark: '#F5F7F7',
+  backgroundLight: '#FFFFFF',
+  cardDark: '#FFFFFF',
   cardLight: '#E8EDEE',
 
   // Text
   textPrimary: '#253139',
-  textSecondary: '#65757B',
+  textSecondary: '#52636A',
   textTertiary: '#84969C',
 
   // UI Elements
@@ -52,13 +53,14 @@ export const lightColors = {
 export const darkColors = {
   // Brand
   primary: '#91BCC0',
+  onPrimary: '#182C30',
   primaryLight: '#B5D4D5',
   primaryDark: PRIMARY_DARK,
 
   // Backgrounds
-  backgroundDark: '#202A31',
-  backgroundLight: '#29353D',
-  cardDark: '#29353D',
+  backgroundDark: '#172127',
+  backgroundLight: '#202D34',
+  cardDark: '#202D34',
   cardLight: '#35424A',
 
   // Text

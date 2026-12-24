@@ -33,7 +33,7 @@ export default function AboutScreen({ navigation }) {
   const shareApp = async () => {
     try {
       await Share.share({
-        message: 'Check out ScanivoQR - The best QR code scanner app!',
+        message: 'Check out ScanivoQR - QR and barcode scanner',
         title: 'Share ScanivoQR',
       });
     } catch (error) {
@@ -55,42 +55,13 @@ export default function AboutScreen({ navigation }) {
         {/* APP LOGO & INFO */}
         <View style={styles.logoSection}>
           <View style={styles.logoWrap}>
-            <MaterialIcons name="qr-code-2" size={hp(6)} color="#fff" />
+            <MaterialIcons name="qr-code-2" size={hp(6)} color={colors.onPrimary} />
           </View>
           <Text style={styles.appName}>ScanivoQR</Text>
           <Text style={styles.version}>
             Version {DeviceInfo.getVersion()} (Build {DeviceInfo.getBuildNumber()})
           </Text>
         </View>
-
-        {/* MISSION */}
-        <Section title="Our Mission" colors={colors}>
-          <Text style={styles.cardText}>
-            ScanivoQR is designed to be the fastest, most secure QR and
-            Barcode scanner. Our mission is to bridge the gap between physical
-            and digital worlds with a seamless, professional experience.
-          </Text>
-
-          <View style={styles.featureGrid}>
-            <FeatureItem
-              icon="bolt"
-              label="Instant Recognition"
-              colors={colors}
-            />
-            <FeatureItem
-              icon="security"
-              label="Advanced Privacy"
-              colors={colors}
-            />
-            <FeatureItem icon="devices" label="Multi-Platform" colors={colors} />
-            <FeatureItem
-              icon="favorite"
-              label="User Friendly"
-              colors={colors}
-            />
-          </View>
-        </Section>
-
         {/* FEATURES */}
         <Section title="Key Features" colors={colors}>
           <FeatureRow icon="qr-code-scanner" text="9+ QR code types supported" colors={colors} />
@@ -137,10 +108,8 @@ export default function AboutScreen({ navigation }) {
 
         {/* FOOTER */}
         <View style={styles.footer}>
-          <MaterialIcons name="favorite" size={hp(2.4)} color={colors.primary} />
-          <Text style={styles.footerText}>Made with passion</Text>
           <Text style={styles.footerCopyright}>
-            © 2026 ScanivoQR. All rights reserved.
+            Maintained by OpenCodeQuark
           </Text>
         </View>
       </ScrollView>
@@ -171,45 +140,14 @@ function Section({ title, children, colors }) {
           padding: wp(5),
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
+          shadowOpacity: 0,
           shadowRadius: 8,
-          elevation: 3,
+          elevation: 0,
+          borderWidth: 1,
+          borderColor: colors.divider,
         }}>
         {children}
       </View>
-    </View>
-  );
-}
-
-function FeatureItem({ icon, label, colors }) {
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        paddingVertical: hp(2),
-      }}>
-      <View
-        style={{
-          width: hp(7),
-          height: hp(7),
-          borderRadius: hp(3.5),
-          backgroundColor: colors.iconBg,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: hp(1),
-        }}>
-        <MaterialIcons name={icon} size={hp(3.2)} color={colors.primary} />
-      </View>
-      <Text
-        style={{
-          fontSize: rf(1.4),
-          color: colors.textSecondary,
-          textAlign: 'center',
-          fontWeight: '600',
-        }}>
-        {label}
-      </Text>
     </View>
   );
 }
@@ -227,7 +165,6 @@ function FeatureRow({ icon, text, colors }) {
       <Text style={{ flex: 1, fontSize: rf(1.7), color: colors.textPrimary, fontWeight: '500' }}>
         {text}
       </Text>
-      <MaterialIcons name="check-circle" size={hp(2.2)} color={colors.primary} />
     </View>
   );
 }
@@ -282,18 +219,18 @@ const getStyles = colors =>
     },
 
     logoWrap: {
-      width: hp(14),
-      height: hp(14),
-      borderRadius: hp(7),
+      width: 72,
+      height: 72,
+      borderRadius: 18,
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: hp(2),
       shadowColor: colors.primary,
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.4,
+      shadowOpacity: 0,
       shadowRadius: 12,
-      elevation: 8,
+      elevation: 0,
     },
 
     appName: {

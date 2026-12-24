@@ -27,9 +27,8 @@ export function detectQRType(value) {
 
     // URL detection
     if (
-        /^(https?|ftp):\/\//i.test(trimmed) ||
-        /^www\./i.test(trimmed) ||
-        /\.(com|org|net|io|co|edu|gov)\b/i.test(trimmed)
+        /^https?:\/\/[^\s/?#]+[^\s]*$/i.test(trimmed) ||
+        /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#][^\s]*)?$/i.test(trimmed)
     ) {
         return {
             type: 'url',
@@ -40,9 +39,9 @@ export function detectQRType(value) {
     }
 
     // Email detection (mailto:email@example.com or plain email)
-    const emailMatch = trimmed.match(/^mailto:(.+)|^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})$/);
+    const emailMatch = trimmed.match(/^(?:mailto:)?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})$/i);
     if (emailMatch) {
-        const email = emailMatch[1] || emailMatch[2];
+        const email = emailMatch[1];
         return {
             type: 'email',
             data: { email },
@@ -52,7 +51,7 @@ export function detectQRType(value) {
     }
 
     // Phone number detection (tel: or plain number)
-    const phoneMatch = trimmed.match(/^tel:(.+)|^\+?[\d\s\-()]{7,}$/);
+    const phoneMatch = trimmed.match(/^(?:tel:)?(\+?[\d\s\-()]{7,})$/i);
     if (phoneMatch) {
         const phone = phoneMatch[1] || trimmed;
         return {

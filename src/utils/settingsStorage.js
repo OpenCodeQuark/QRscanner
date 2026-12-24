@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const THEME_KEY = '@app_theme';
+let settingsQueue = Promise.resolve();
 
 /**
  * Default settings for the app
@@ -33,7 +34,10 @@ export async function loadSettings() {
  */
 export async function saveSettings(settings) {
     try {
-        await AsyncStorage.setItem('@app_settings', JSON.stringify(settings));
+        const snapshot = JSON.stringify(settings);
+        const write = settingsQueue.then(() => AsyncStorage.setItem('@app_settings', snapshot));
+        settingsQueue = write.catch(() => {});
+        await write;
     } catch (error) {
         console.error('Error saving settings:', error);
     }
@@ -46,10 +50,10 @@ export async function saveSettings(settings) {
 export async function loadTheme() {
     try {
         const theme = await AsyncStorage.getItem(THEME_KEY);
-        return theme || 'Dark';
+        return ['Dark', 'Light', 'System'].includes(theme) ? theme : 'System';
     } catch (error) {
         console.error('Error loading theme:', error);
-        return 'Dark';
+        return 'System';
     }
 }
 

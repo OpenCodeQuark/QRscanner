@@ -38,8 +38,11 @@ export default function HistoryScreen({navigation}) {
   }, []));
 
   const loadHistoryData = async () => {
-    const data = await getHistory();
-    setHistory(data);
+    try {
+      setHistory(await getHistory());
+    } catch (_) {
+      ToastNotification.error('Unable to load history');
+    }
   };
 
   const handleClearAll = () => {
@@ -52,9 +55,13 @@ export default function HistoryScreen({navigation}) {
           text: 'Clear All',
           style: 'destructive',
           onPress: async () => {
-            await clearHistory();
-            setHistory([]);
-            ToastNotification.success('History cleared');
+            try {
+              await clearHistory();
+              setHistory([]);
+              ToastNotification.success('History cleared');
+            } catch (_) {
+              ToastNotification.error('Unable to clear history');
+            }
           },
         },
       ],
@@ -68,9 +75,13 @@ export default function HistoryScreen({navigation}) {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await deleteHistoryItem(id);
-          loadHistoryData();
-          ToastNotification.success('Item deleted');
+          try {
+            await deleteHistoryItem(id);
+            await loadHistoryData();
+            ToastNotification.success('Item deleted');
+          } catch (_) {
+            ToastNotification.error('Unable to delete scan');
+          }
         },
       },
     ]);
@@ -80,17 +91,19 @@ export default function HistoryScreen({navigation}) {
   const openHistoryAction = item => {
     navigation.navigate('Scan', {
       screen: 'ScanResult',
+      initial: false,
       params: {value: item.value, timestamp: item.createdAt, source: 'history'},
     });
   };
 
   const filteredHistory = useMemo(() => history.filter(item => {
-    const matchText = item.value.toLowerCase().includes(search.toLowerCase());
+    const matchText = item.value.toLowerCase().includes(search.trim().toLowerCase());
+    const type = item.qrType || detectQRType(item.value).type;
     const matchType =
       activeFilter === 'All' ||
-      (activeFilter === 'Links' && detectQRType(item.value).type === 'url') ||
-      (activeFilter === 'UPI' && detectQRType(item.value).type === 'upi') ||
-      (activeFilter === 'Text' && detectQRType(item.value).type === 'text');
+      (activeFilter === 'Links' && type === 'url') ||
+      (activeFilter === 'UPI' && type === 'upi') ||
+      (activeFilter === 'Text' && type === 'text');
 
     return matchText && matchType;
   }), [history, search, activeFilter]);
@@ -100,9 +113,8 @@ export default function HistoryScreen({navigation}) {
   return (
     <View style={styles.root}>
       <AppHeader
-        title="Scan History"
-        leftIcon="arrow-back"
-        onLeftPress={() => navigation.navigate('Scan')}
+        title="History"
+        rightLabel="Clear history"
         rightIcon="delete-sweep"
         onRightPress={handleClearAll}
       />
@@ -141,6 +153,8 @@ export default function HistoryScreen({navigation}) {
               styles.filterChip,
               activeFilter === filter && styles.filterChipActive,
             ]}
+            accessibilityRole="button"
+            accessibilityState={{selected: activeFilter === filter}}
             onPress={() => setActiveFilter(filter)}>
             <Text
               style={[
@@ -199,7 +213,7 @@ export default function HistoryScreen({navigation}) {
 function HistoryItem({item, colors, onPress, onDelete}) {
   const qrInfo = detectQRType(item.value);
   const timeAgo = getTimeAgo(item.createdAt);
-  const actionIcon = getActionIcon(qrInfo.type);
+  
 
   return (
     <Pressable
@@ -214,6 +228,7 @@ function HistoryItem({item, colors, onPress, onDelete}) {
         borderWidth: 1,
         borderColor: colors.divider,
       }}
+      accessibilityRole="button"
       onPress={onPress}>
       {/* Icon */}
       <View
@@ -249,32 +264,6 @@ function HistoryItem({item, colors, onPress, onDelete}) {
             }}>
             {getTypeLabel(qrInfo.type)}
           </Text>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: wp(1.2),
-              backgroundColor: colors.iconBg,
-              paddingHorizontal: wp(2.2),
-              paddingVertical: hp(0.4),
-              borderRadius: wp(4),
-              borderWidth: 1,
-              borderColor: colors.divider,
-            }}>
-            <MaterialIcons
-              name={actionIcon}
-              size={hp(1.8)}
-              color={colors.primary}
-            />
-            <Text
-              style={{
-                fontSize: rf(1.1),
-                fontWeight: '700',
-                color: colors.primary,
-              }}>
-              {qrInfo.action || 'Open'}
-            </Text>
-          </View>
         </View>
         <Text
           style={{
@@ -299,9 +288,9 @@ function HistoryItem({item, colors, onPress, onDelete}) {
       {/* Actions */}
       <View style={{gap: hp(1)}}>
         <Pressable
-          style={{
-            padding: wp(2),
-          }}
+          accessibilityRole="button"
+          accessibilityLabel="Delete scan"
+          style={{padding: 12}}
           onPress={e => {
             e.stopPropagation();
             onDelete();
@@ -335,19 +324,6 @@ function getTimeAgo(timestamp) {
   return new Date(timestamp).toLocaleDateString();
 }
 
-function getActionIcon(type) {
-  if (type === 'upi') return 'account-balance-wallet';
-  if (type === 'url') return 'open-in-new';
-  if (type === 'email') return 'email';
-  if (type === 'phone') return 'phone';
-  if (type === 'sms') return 'sms';
-  if (type === 'location') return 'location-on';
-  if (type === 'text') return 'content-copy';
-  if (type === 'wifi') return 'wifi';
-  if (type === 'contact') return 'person';
-  if (type === 'calendar') return 'event';
-  return 'open-in-new';
-}
 
 /* STYLES */
 
@@ -405,7 +381,7 @@ const getStyles = colors =>
     },
 
     filterTextActive: {
-      color: '#fff',
+      color: colors.onPrimary,
     },
 
     countBadge: {
