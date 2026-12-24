@@ -39,17 +39,17 @@ export default function ScanResultScreen() {
   useEffect(() => {
     if (value) {
       if (source !== 'history') {
-        saveScan(value);
+        saveScan(value).catch(() => ToastNotification.error('Unable to save history'));
       }
     }
-  }, [value, source]);
+  }, [value, source, timestamp]);
 
   const shareLink = async () => {
     if (!value) return;
     try {
       await Share.share({message: value, title: 'Scanned QR Code'});
-    } catch (error) {
-      console.error('Share failed:', error);
+    } catch (_) {
+      console.error('Share failed');
       ToastNotification.error('Unable to share');
     }
   };
@@ -58,9 +58,10 @@ export default function ScanResultScreen() {
     if (!url) return null;
     const trimmed = url.trim();
     if (!/^https?:\/\//i.test(trimmed)) {
+      if (!/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#][^\s]*)?$/i.test(trimmed)) return null;
       return `https://${trimmed}`;
     }
-    return trimmed;
+    return /^https?:\/\/[^\s/?#]+[^\s]*$/i.test(trimmed) ? trimmed : null;
   };
 
   const openLink = async rawUrl => {
@@ -71,8 +72,8 @@ export default function ScanResultScreen() {
     }
     try {
       await Linking.openURL(url);
-    } catch (err) {
-      console.error('Open URL failed:', err);
+    } catch (_) {
+      console.error('Open URL failed');
       ToastNotification.error('Unable to open link');
     }
   };
@@ -104,29 +105,14 @@ export default function ScanResultScreen() {
   return (
     <View style={styles.root}>
       <AppHeader
-        title="Scan Result"
+        title="Result"
+        leftIcon="arrow-back"
         onLeftPress={() => navigation.popToTop()}
       />
 
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
-        {/* SUCCESS STATE */}
-        <View style={styles.successBox}>
-          <View style={styles.successIconWrap}>
-            <MaterialIcons
-              name="check-circle"
-              size={hp(6)}
-              color={colors.primary}
-            />
-          </View>
-
-          <Text style={styles.successTitle}>Scan Successful</Text>
-          <Text style={styles.successSub}>
-            {qrInfo ? getTypeLabel(qrInfo.type) : 'QR Code detected'}
-          </Text>
-        </View>
-
         {/* RESULT CARD */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -139,7 +125,7 @@ export default function ScanResultScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardHeaderText}>
-                {qrInfo ? getTypeLabel(qrInfo.type).toUpperCase() : 'QR CODE'}
+                {qrInfo ? getTypeLabel(qrInfo.type) : 'QR CODE'}
               </Text>
               <Text style={styles.cardSubtext}>
                 Scanned at {new Date(timestamp || Date.now()).toLocaleTimeString()}
@@ -148,14 +134,9 @@ export default function ScanResultScreen() {
           </View>
 
           <View style={styles.valueBox}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingRight: wp(4) }}>
               <Text style={styles.valueText} selectable>
-                {value || 'N/A'}
+                {value || 'No scan data'}
               </Text>
-            </ScrollView>
           </View>
         </View>
 
@@ -166,7 +147,7 @@ export default function ScanResultScreen() {
             accessibilityLabel="Open in UPI app"
             style={styles.primaryBtn}
             onPress={() => setUpiSheetVisible(true)}>
-            <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Open in UPI App</Text>
           </Pressable>
         )}
@@ -174,7 +155,7 @@ export default function ScanResultScreen() {
           <Pressable
             style={styles.primaryBtn}
             onPress={() => openLink(value)}>
-            <MaterialIcons name="open-in-new" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="open-in-new" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Open in Browser</Text>
           </Pressable>
         )}
@@ -184,7 +165,7 @@ export default function ScanResultScreen() {
             style={styles.primaryBtn}
             onPress={() => Linking.openURL(`mailto:${qrInfo.data.email}`)
               .catch(() => ToastNotification.error('No email app available'))}>
-            <MaterialIcons name="email" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="email" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Send Email</Text>
           </Pressable>
         )}
@@ -194,7 +175,7 @@ export default function ScanResultScreen() {
             style={styles.primaryBtn}
             onPress={() => Linking.openURL(`tel:${qrInfo.data.phone}`)
               .catch(() => ToastNotification.error('No calling app available'))}>
-            <MaterialIcons name="phone" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="phone" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Call Number</Text>
           </Pressable>
         )}
@@ -204,10 +185,10 @@ export default function ScanResultScreen() {
             style={styles.primaryBtn}
             onPress={() =>
               Linking.openURL(
-                `sms:${qrInfo.data.phone}${qrInfo.data.body ? `?body=${qrInfo.data.body}` : ''}`,
-              )
+                `sms:${qrInfo.data.phone}${qrInfo.data.body ? `?body=${encodeURIComponent(qrInfo.data.body)}` : ''}`,
+              ).catch(() => ToastNotification.error('Unable to open action'))
             }>
-            <MaterialIcons name="sms" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="sms" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Send Message</Text>
           </Pressable>
         )}
@@ -220,15 +201,8 @@ export default function ScanResultScreen() {
                 `https://www.google.com/maps?q=${qrInfo.data.latitude},${qrInfo.data.longitude}`,
               )
             }>
-            <MaterialIcons name="location-on" size={hp(2.4)} color="#fff" />
+            <MaterialIcons name="location-on" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Open in Maps</Text>
-          </Pressable>
-        )}
-
-        {qrInfo?.type === 'text' && (
-          <Pressable style={styles.primaryBtn} onPress={copyToClipboard}>
-            <MaterialIcons name="content-copy" size={hp(2.4)} color="#fff" />
-            <Text style={styles.primaryBtnText}>Copy to Clipboard</Text>
           </Pressable>
         )}
 
@@ -254,7 +228,7 @@ export default function ScanResultScreen() {
             size={hp(2.4)}
             color={colors.textSecondary}
           />
-          <Text style={styles.scanAgainText}>Scan Another Code</Text>
+          <Text style={styles.scanAgainText}>Scan again</Text>
         </Pressable>
 
         <View style={{ height: hp(3) }} />
@@ -297,7 +271,7 @@ export default function ScanResultScreen() {
               accessibilityRole="button"
               style={styles.primaryBtn}
               onPress={openUpiApp}>
-              <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color="#fff" />
+              <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color={colors.onPrimary} />
               <Text style={styles.primaryBtnText}>Choose UPI App</Text>
             </Pressable>
             <Pressable
@@ -464,7 +438,7 @@ const getStyles = colors =>
     },
 
     primaryBtnText: {
-      color: '#fff',
+      color: colors.onPrimary,
       fontSize: rf(1.6),
       fontWeight: '700',
     },

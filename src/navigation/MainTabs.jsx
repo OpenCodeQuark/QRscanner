@@ -4,8 +4,6 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import {ThemeContext} from '../theme/ThemeContext';
 import {
   responsiveHeight as hp,
-  responsiveWidth as wp,
-  responsiveFontSize as rf,
 } from 'react-native-responsive-dimensions';
 
 import ScanStack from './ScanStack';
@@ -26,7 +24,8 @@ export default function MainTabs() {
           backgroundColor: colors.cardDark,
           borderTopColor: colors.divider,
           borderTopWidth: 1,
-          minHeight: hp(7),
+          minHeight: 58,
+          elevation: 0,
         },
 
         tabBarItemStyle: {
@@ -37,7 +36,7 @@ export default function MainTabs() {
         tabBarInactiveTintColor: colors.textSecondary,
 
         tabBarLabelStyle: {
-          fontSize: rf(1.2),
+          fontSize: 12,
           fontWeight: '600',
         },
 

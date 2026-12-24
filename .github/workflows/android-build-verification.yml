@@ -60,7 +60,9 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Read release metadata
+        run: node scripts/release-metadata.cjs
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
@@ -73,4 +75,12 @@ jobs:
       - name: Verify release outputs
         run: |
           test -s android/app/build/outputs/bundle/release/app-release.aab
-          find android/app/build/outputs/apk/release -name '*release*.apk' -size +0c | grep -q '\.apk'
+          python3 scripts/check-native-alignment.py android/app/build/outputs/bundle/release/app-release.aab
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' APK; do
+            BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+            grep -Fq "package: name='$APPLICATION_ID' versionCode='$BUILD' versionName='$VERSION'" <<< "$BADGING"
+            count=$((count + 1))
+          done < <(find android/app/build/outputs/apk/release -name '*release*.apk' -size +0c -print0)
+          test "$count" -gt 0

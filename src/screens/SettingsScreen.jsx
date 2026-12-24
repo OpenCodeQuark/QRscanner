@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import {
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
+  const settingsRef = useRef(null);
   const [soundOn, setSoundOn] = useState(true);
   const [vibrationOn, setVibrationOn] = useState(true);
 
@@ -35,26 +36,24 @@ export default function SettingsScreen() {
 
   const loadUserSettings = async () => {
     const settings = await loadSettings();
+    settingsRef.current = settings;
     setSoundOn(settings.soundOn);
     setVibrationOn(settings.vibrationOn);
   };
 
   const updateSetting = async (key, value) => {
-    const currentSettings = { soundOn, vibrationOn };
-    currentSettings[key] = value;
-    await saveSettings(currentSettings);
-
-    // Update state
+    const currentSettings = {...(settingsRef.current || {soundOn, vibrationOn}), [key]: value};
+    settingsRef.current = currentSettings;
+    // Update state immediately; persist the latest complete snapshot.
     if (key === 'soundOn') setSoundOn(value);
     if (key === 'vibrationOn') setVibrationOn(value);
+    await saveSettings(currentSettings);
   };
 
   return (
     <View style={styles.root}>
       <AppHeader
         title="Settings"
-        leftIcon="arrow-back"
-        onLeftPress={() => navigation.navigate('Scan')}
       />
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* GENERAL */}
@@ -69,7 +68,7 @@ export default function SettingsScreen() {
           />
           <SettingToggle
             icon="vibration"
-            label="Vibration (Haptic)"
+            label="Vibration"
             value={vibrationOn}
             onChange={val => updateSetting('vibrationOn', val)}
             noDivider
@@ -80,7 +79,7 @@ export default function SettingsScreen() {
 
         {/* APPEARANCE */}
         <Section title="Appearance" colors={colors} styles={styles}>
-          <View style={styles.card}>
+          <View>
             <View style={styles.row}>
               <View style={styles.iconWrap}>
                 <MaterialIcons
@@ -96,6 +95,8 @@ export default function SettingsScreen() {
               {['Dark', 'Light', 'System'].map(item => (
                 <Pressable
                   key={item}
+                  accessibilityRole="button"
+                  accessibilityState={{selected: theme === item}}
                   onPress={() => setTheme(item)}
                   style={[
                     styles.themeBtn,
@@ -118,7 +119,7 @@ export default function SettingsScreen() {
         <Section title="Information" colors={colors} styles={styles}>
           <SettingLink
             icon="info"
-            label="About Scanner"
+            label="About"
             colors={colors}
             styles={styles}
             onPress={() => navigation.navigate('About')}
@@ -181,6 +182,7 @@ function SettingToggle({
         <Text style={styles.rowLabel}>{label}</Text>
       </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
         thumbColor="#fff"
@@ -194,6 +196,7 @@ function SettingLink({ icon, label, noDivider, onPress, colors, styles }) {
   return (
     <Pressable
       style={[styles.item, noDivider && styles.noDivider]}
+      accessibilityRole="button"
       onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.iconWrap}>
@@ -252,12 +255,14 @@ const getStyles = colors =>
       marginHorizontal: wp(4),
       padding: wp(1.5),
       backgroundColor: colors.cardDark,
-      borderRadius: wp(4),
+      borderWidth: 1,
+      borderColor: colors.divider,
+      borderRadius: 12,
       overflow: 'hidden',
     },
 
     item: {
-      minHeight: hp(7),
+      minHeight: 56,
       paddingHorizontal: wp(4),
       flexDirection: 'row',
       justifyContent: 'space-between',

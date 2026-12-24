@@ -10,8 +10,8 @@ export const ThemeContext = createContext({
 });
 
 export const ThemeProvider = ({ children }) => {
-  const [theme, setThemeState] = useState('Dark');
-  const [colors, setColors] = useState(darkColors);
+  const [theme, setThemeState] = useState('System');
+  const [colors, setColors] = useState(() => Appearance.getColorScheme() === 'dark' ? darkColors : lightColors);
 
   // Load saved theme on mount
   useEffect(() => {
