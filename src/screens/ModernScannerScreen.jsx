@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useContext } from 'react';
 import {
   View,
   Text,
@@ -12,8 +12,7 @@ import {
   NativeModules,
   ActivityIndicator,
 } from 'react-native';
-import { Camera } from 'react-native-vision-camera';
-import Animated from 'react-native-reanimated';
+import { Camera, useCodeScanner } from 'react-native-vision-camera';
 import {
   useFocusEffect,
   useNavigation,
@@ -21,7 +20,6 @@ import {
 } from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ThemeContext } from '../theme/ThemeContext';
-import { Worklets } from 'react-native-worklets-core';
 import AppHeader from '../components/AppHeader';
 import {
   responsiveHeight as hp,
@@ -29,10 +27,9 @@ import {
   responsiveFontSize as rf,
 } from 'react-native-responsive-dimensions';
 import { useCameraPermission, useBackCameraDevice } from '../utils/camera';
-import { useLaserAnimation } from '../utils/laser';
 import { useFeedback } from '../utils/feedback';
 import { interpretGalleryScan } from '../utils/galleryScan';
-import { useBarcodeScanner } from '@mgcrea/vision-camera-barcode-scanner';
+import { firstScannableValue } from '../utils/liveScan';
 
 export default function ModernScannerScreen() {
   const navigation = useNavigation();
@@ -44,19 +41,20 @@ export default function ModernScannerScreen() {
 
   const [torchOn, setTorchOn] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
   const isFocused = useIsFocused();
   const isFocusedRef = useRef(isFocused);
 
   const hasPermission = useCameraPermission();
   const device = useBackCameraDevice(hasPermission);
-  const laserStyle = useLaserAnimation(device, hasPermission);
   const triggerFeedback = useFeedback();
 
   useFocusEffect(
     useCallback(() => {
       isFocusedRef.current = true;
       setGalleryBusy(galleryBusyRef.current);
-      setCameraActive(!galleryBusyRef.current);
+      setCameraError(false);
+      setCameraActive(AppState.currentState === 'active' && !galleryBusyRef.current);
       scannedRef.current = galleryBusyRef.current;
 
       return () => {
@@ -89,8 +87,10 @@ export default function ModernScannerScreen() {
 
   const onScanJS = useCallback(
     value => {
-      if (!value || scannedRef.current || galleryBusyRef.current || !isFocusedRef.current) return;
+      if (!value || scannedRef.current || galleryBusyRef.current || !isFocusedRef.current || AppState.currentState !== 'active') return;
       scannedRef.current = true;
+      setCameraActive(false);
+      setTorchOn(false);
 
       triggerFeedback('success');
 
@@ -104,7 +104,7 @@ export default function ModernScannerScreen() {
   );
 
   const scanFromGallery = useCallback(async () => {
-    if (galleryBusyRef.current || scannedRef.current || !isFocusedRef.current) return;
+    if (!galleryAvailable || galleryBusyRef.current || scannedRef.current || !isFocusedRef.current) return;
     galleryBusyRef.current = true;
     scannedRef.current = true;
     setGalleryBusy(true);
@@ -141,45 +141,50 @@ export default function ModernScannerScreen() {
         }
       }
     }
-  }, [navigation, triggerFeedback]);
+  }, [galleryAvailable, navigation, triggerFeedback]);
 
-  const onScanWorklet = useMemo(() => Worklets.createRunOnJS(onScanJS), [onScanJS]);
-
-  const onBarcodeScanned = useCallback(codes => {
-    'worklet';
-    if (!codes || codes.length === 0) return;
-
-    const code = codes[0];
-    const value = code.rawValue || code.value || '';
-    if (!value) return;
-
-    onScanWorklet(value);
-  }, [onScanWorklet]);
-
-  const { props: cameraProps } = useBarcodeScanner({
-    fps: 5,
-    barcodeTypes: ['qr', 'ean-13', 'ean-8', 'code-128', 'code-39'],
-    onBarcodeScanned,
+  // VisionCamera v4 native scanner: no JS frame processing or Worklets bridge.
+  const codeScanner = useCodeScanner({
+    codeTypes: ['qr', 'ean-13', 'ean-8', 'code-128', 'code-39'],
+    onCodeScanned: codes => {
+      const value = firstScannableValue(codes);
+      if (value) onScanJS(value);
+    },
   });
+
+  const onCameraError = useCallback(() => {
+    if (!isFocusedRef.current || galleryBusyRef.current) return;
+    setCameraActive(false);
+    setTorchOn(false);
+    setCameraError(true);
+  }, []);
+
+  const retryCamera = useCallback(() => {
+    scannedRef.current = false;
+    setCameraError(false);
+    setCameraActive(AppState.currentState === 'active');
+  }, []);
 
   const styles = getStyles(colors);
 
-  if (!device || !hasPermission) {
+  if (!device || !hasPermission || cameraError) {
     const denied = hasPermission === false;
     return (
       <View style={[styles.root, styles.center]}>
         <MaterialIcons
-          name={denied ? 'no-photography' : 'camera-alt'}
+          name={denied || cameraError ? 'no-photography' : 'camera-alt'}
           size={hp(7)}
           color={colors.primary}
         />
         <Text style={styles.loadingText}>
-          {denied ? 'Camera access required' : 'Initializing camera...'}
+          {cameraError ? 'Camera unavailable' : denied ? 'Camera access required' : 'Initializing camera…'}
         </Text>
         <Text style={styles.loadingSubtext}>
-          {denied
-            ? 'Allow camera access in Settings to scan QR codes.'
-            : 'Checking the camera and permissions'}
+          {cameraError
+            ? 'Try restarting the camera, or scan an image from Gallery.'
+            : denied
+              ? 'Allow camera access in Settings to scan QR codes.'
+              : 'Checking the camera and permissions'}
         </Text>
         {galleryAvailable && (
           <Pressable
@@ -195,6 +200,11 @@ export default function ModernScannerScreen() {
               <MaterialIcons name="photo-library" color="#fff" size={hp(3)} />
             )}
             <Text style={styles.actionLabel}>{galleryBusy ? 'Scanning…' : 'Gallery'}</Text>
+          </Pressable>
+        )}
+        {cameraError && (
+          <Pressable accessibilityRole="button" style={styles.permissionButton} onPress={retryCamera}>
+            <Text style={styles.actionLabel}>Retry camera</Text>
           </Pressable>
         )}
         {denied && (
@@ -215,7 +225,8 @@ export default function ModernScannerScreen() {
   return (
     <View style={styles.root}>
       <Camera
-        {...cameraProps}
+        codeScanner={codeScanner}
+        onError={onCameraError}
         style={StyleSheet.absoluteFillObject}
         device={device}
         isActive={isCameraEnabled}
@@ -223,13 +234,12 @@ export default function ModernScannerScreen() {
       />
 
       {/* SCANNER OVERLAY */}
-      <View style={styles.overlay}>
+      <View pointerEvents="none" style={styles.overlay}>
         <View style={styles.scannerBox}>
           <View style={[styles.corner, styles.topLeft]} />
           <View style={[styles.corner, styles.topRight]} />
           <View style={[styles.corner, styles.bottomLeft]} />
           <View style={[styles.corner, styles.bottomRight]} />
-          <Animated.View style={[styles.laserLine, laserStyle]} />
           <View style={styles.innerFrame} />
         </View>
       </View>
@@ -242,7 +252,6 @@ export default function ModernScannerScreen() {
           if (Platform.OS === 'android') BackHandler.exitApp();
           else navigation.goBack();
         }}
-        transparent
       />
 
       {/* BOTTOM CONTROLS */}
@@ -287,16 +296,17 @@ export default function ModernScannerScreen() {
               disabled={galleryBusy}
               accessibilityRole="button"
               accessibilityLabel="Toggle flashlight"
+              accessibilityState={{checked: torchOn, disabled: galleryBusy}}
               onPress={() => setTorchOn(!torchOn)}>
               <MaterialIcons
                 name={torchOn ? 'flashlight-off' : 'flashlight-on'}
                 size={hp(3)}
-                color={torchOn ? colors.primary : '#fff'}
+                color={torchOn ? '#365F64' : '#fff'}
               />
               <Text
                 style={[
                   styles.actionLabel,
-                  torchOn && { color: colors.primary },
+                  torchOn && { color: '#365F64' },
                 ]}>
                 {torchOn ? 'Torch On' : 'Flashlight'}
               </Text>
@@ -312,7 +322,7 @@ export default function ModernScannerScreen() {
 
 const getStyles = colors =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: '#000' },
+    root: { flex: 1, backgroundColor: colors.backgroundDark },
 
     center: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp(8), gap: hp(1.5) },
     permissionButton: {
@@ -365,52 +375,40 @@ const getStyles = colors =>
       height: wp(9),
       borderColor: colors.primary,
       shadowColor: colors.primary,
-      shadowOpacity: 0.7,
-      shadowRadius: wp(3),
-      elevation: 8,
+      shadowOpacity: 0,
+      elevation: 0,
     },
 
     topLeft: {
       top: -2,
       left: -2,
-      borderTopWidth: 4,
-      borderLeftWidth: 4,
+      borderTopWidth: 3,
+      borderLeftWidth: 3,
       borderTopLeftRadius: wp(2.5),
     },
 
     topRight: {
       top: -2,
       right: -2,
-      borderTopWidth: 4,
-      borderRightWidth: 4,
+      borderTopWidth: 3,
+      borderRightWidth: 3,
       borderTopRightRadius: wp(2.5),
     },
 
     bottomLeft: {
       bottom: -2,
       left: -2,
-      borderBottomWidth: 4,
-      borderLeftWidth: 4,
+      borderBottomWidth: 3,
+      borderLeftWidth: 3,
       borderBottomLeftRadius: wp(2.5),
     },
 
     bottomRight: {
       bottom: -2,
       right: -2,
-      borderBottomWidth: 4,
-      borderRightWidth: 4,
+      borderBottomWidth: 3,
+      borderRightWidth: 3,
       borderBottomRightRadius: wp(2.5),
-    },
-
-    laserLine: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      height: 2.5,
-      backgroundColor: colors.primary,
-      shadowColor: colors.primary,
-      shadowOpacity: 0.8,
-      shadowRadius: wp(2),
     },
 
     bottomContent: {
@@ -425,7 +423,7 @@ const getStyles = colors =>
     instructionBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: 'rgba(0,0,0,0.85)',
+      backgroundColor: 'rgba(34,43,52,0.92)',
       borderRadius: wp(3.5),
       padding: wp(3.5),
       gap: wp(2.5),
@@ -455,7 +453,7 @@ const getStyles = colors =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: wp(2),
-      backgroundColor: 'rgba(0,0,0,0.85)',
+      backgroundColor: 'rgba(34,43,52,0.92)',
       paddingVertical: hp(1.5),
       paddingHorizontal: wp(5),
       borderRadius: wp(3.5),
@@ -466,13 +464,13 @@ const getStyles = colors =>
     disabledButton: { opacity: 0.6 },
 
     actionButtonActive: {
-      backgroundColor: 'rgba(255,255,255,0.95)',
+      backgroundColor: 'rgba(235,241,242,0.96)',
       borderColor: colors.primary,
     },
 
     actionLabel: {
       color: '#fff',
       fontSize: rf(1.5),
-      fontWeight: '700',
+      fontWeight: '600',
     },
   });
