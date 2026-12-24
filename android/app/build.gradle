@@ -93,6 +93,28 @@ android {
             universalApk true
         }
     }
+    def releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    def releaseAlias = System.getenv("ANDROID_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    def credentials = [releaseStorePath, releaseStorePassword, releaseAlias, releaseKeyPassword]
+    def hasReleaseCredentials = credentials.every { it }
+    def allowUnsigned = providers.gradleProperty("scanivoqrAllowUnsignedRelease").orNull == "true"
+    def releaseTasks = gradle.startParameter.taskNames.any {
+        def task = it.tokenize(":").last().toLowerCase()
+        task.contains("release") || task in ["assemble", "bundle", "build"]
+    }
+    if (releaseTasks) {
+        if (credentials.any { it } && !hasReleaseCredentials) {
+            throw new GradleException("Incomplete Android release signing configuration")
+        }
+        if (!hasReleaseCredentials && !allowUnsigned) {
+            throw new GradleException("Release signing requires all four Android signing environment variables. For unsigned CI only, use -PscanivoqrAllowUnsignedRelease=true")
+        }
+        if (hasReleaseCredentials && !file(releaseStorePath).isFile()) {
+            throw new GradleException("Android release keystore file is missing")
+        }
+    }
     signingConfigs {
         debug {
             storeFile file("debug.keystore")
@@ -101,15 +123,11 @@ android {
             keyPassword "android"
         }
         release {
-            def keyPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            def keyAliasValue = System.getenv("ANDROID_KEY_ALIAS")
-            def storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            def keyPass = System.getenv("ANDROID_KEY_PASSWORD")
-            if (keyPath && keyAliasValue && storePass && keyPass) {
-                storeFile file(keyPath)
-                storePassword storePass
-                keyAlias keyAliasValue
-                keyPassword keyPass
+            if (hasReleaseCredentials) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
@@ -118,7 +136,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+            if (hasReleaseCredentials) {
                 signingConfig signingConfigs.release
             }
             minifyEnabled enableProguardInReleaseBuilds
@@ -130,6 +148,8 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    // Bundled on-device QR decoder; also used by the live camera scanner.
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

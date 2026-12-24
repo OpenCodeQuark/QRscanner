@@ -8,6 +8,9 @@ import {
   Platform,
   AppState,
   Linking,
+  Alert,
+  NativeModules,
+  ActivityIndicator,
 } from 'react-native';
 import { Camera } from 'react-native-vision-camera';
 import Animated from 'react-native-reanimated';
@@ -28,12 +31,16 @@ import {
 import { useCameraPermission, useBackCameraDevice } from '../utils/camera';
 import { useLaserAnimation } from '../utils/laser';
 import { useFeedback } from '../utils/feedback';
+import { interpretGalleryScan } from '../utils/galleryScan';
 import { useBarcodeScanner } from '@mgcrea/vision-camera-barcode-scanner';
 
 export default function ModernScannerScreen() {
   const navigation = useNavigation();
   const { colors } = useContext(ThemeContext);
   const scannedRef = useRef(false);
+  const galleryBusyRef = useRef(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const galleryAvailable = Platform.OS === 'android' && !!NativeModules.GalleryScanner;
 
   const [torchOn, setTorchOn] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
@@ -47,10 +54,13 @@ export default function ModernScannerScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setCameraActive(true);
-      scannedRef.current = false;
+      isFocusedRef.current = true;
+      setGalleryBusy(galleryBusyRef.current);
+      setCameraActive(!galleryBusyRef.current);
+      scannedRef.current = galleryBusyRef.current;
 
       return () => {
+        isFocusedRef.current = false;
         setCameraActive(false);
         setTorchOn(false);
         scannedRef.current = true;
@@ -68,7 +78,7 @@ export default function ModernScannerScreen() {
         setCameraActive(false);
         setTorchOn(false);
         scannedRef.current = true;
-      } else if (nextAppState === 'active' && isFocusedRef.current) {
+      } else if (nextAppState === 'active' && isFocusedRef.current && !galleryBusyRef.current) {
         setCameraActive(true);
         scannedRef.current = false;
       }
@@ -79,7 +89,7 @@ export default function ModernScannerScreen() {
 
   const onScanJS = useCallback(
     value => {
-      if (!value || scannedRef.current) return;
+      if (!value || scannedRef.current || galleryBusyRef.current || !isFocusedRef.current) return;
       scannedRef.current = true;
 
       triggerFeedback('success');
@@ -92,6 +102,46 @@ export default function ModernScannerScreen() {
     },
     [navigation, triggerFeedback],
   );
+
+  const scanFromGallery = useCallback(async () => {
+    if (galleryBusyRef.current || scannedRef.current || !isFocusedRef.current) return;
+    galleryBusyRef.current = true;
+    scannedRef.current = true;
+    setGalleryBusy(true);
+    setCameraActive(false);
+    setTorchOn(false);
+    let navigated = false;
+    try {
+      const result = interpretGalleryScan(await NativeModules.GalleryScanner.scanImage());
+      if (!isFocusedRef.current) return;
+      if (result.status === 'success') {
+        triggerFeedback('success');
+        navigation.replace('ScanResult', {
+          value: result.value,
+          timestamp: Date.now(),
+          source: 'gallery',
+        });
+        navigated = true;
+      } else if (result.status === 'not-found') {
+        Alert.alert('No QR code found', 'Choose a clear image containing a QR code.');
+      } else if (result.status === 'multiple') {
+        Alert.alert('Multiple QR codes found', 'Crop the image to one QR code and try again.');
+      }
+    } catch (_) {
+      if (isFocusedRef.current) {
+        Alert.alert('Unable to scan image', 'Choose another image and try again.');
+      }
+    } finally {
+      galleryBusyRef.current = false;
+      if (isFocusedRef.current) {
+        setGalleryBusy(false);
+        if (!navigated) {
+          scannedRef.current = false;
+          setCameraActive(AppState.currentState === 'active');
+        }
+      }
+    }
+  }, [navigation, triggerFeedback]);
 
   const onScanWorklet = useMemo(() => Worklets.createRunOnJS(onScanJS), [onScanJS]);
 
@@ -131,6 +181,22 @@ export default function ModernScannerScreen() {
             ? 'Allow camera access in Settings to scan QR codes.'
             : 'Checking the camera and permissions'}
         </Text>
+        {galleryAvailable && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan QR from gallery"
+            accessibilityState={{disabled: galleryBusy, busy: galleryBusy}}
+            disabled={galleryBusy}
+            style={[styles.actionButton, galleryBusy && styles.disabledButton]}
+            onPress={scanFromGallery}>
+            {galleryBusy ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <MaterialIcons name="photo-library" color="#fff" size={hp(3)} />
+            )}
+            <Text style={styles.actionLabel}>{galleryBusy ? 'Scanning…' : 'Gallery'}</Text>
+          </Pressable>
+        )}
         {denied && (
           <Pressable
             accessibilityRole="button"
@@ -144,7 +210,7 @@ export default function ModernScannerScreen() {
     );
   }
 
-  const isCameraEnabled = cameraActive && isFocused;
+  const isCameraEnabled = cameraActive && isFocused && !galleryBusy;
 
   return (
     <View style={styles.root}>
@@ -197,11 +263,30 @@ export default function ModernScannerScreen() {
           </View>
         </View>
 
-        {/* TORCH BUTTON */}
+        {/* SCAN CONTROLS */}
         <View style={styles.actionRow}>
+          {galleryAvailable && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan QR from gallery"
+            accessibilityState={{disabled: galleryBusy, busy: galleryBusy}}
+            disabled={galleryBusy}
+            style={[styles.actionButton, galleryBusy && styles.disabledButton]}
+            onPress={scanFromGallery}>
+            {galleryBusy ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <MaterialIcons name="photo-library" color="#fff" size={hp(3)} />
+            )}
+            <Text style={styles.actionLabel}>{galleryBusy ? 'Scanning…' : 'Gallery'}</Text>
+          </Pressable>
+        )}
           {device.hasTorch && (
             <Pressable
               style={[styles.actionButton, torchOn && styles.actionButtonActive]}
+              disabled={galleryBusy}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle flashlight"
               onPress={() => setTorchOn(!torchOn)}>
               <MaterialIcons
                 name={torchOn ? 'flashlight-off' : 'flashlight-on'}
@@ -229,7 +314,7 @@ const getStyles = colors =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: '#000' },
 
-    center: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp(8) },
+    center: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp(8), gap: hp(1.5) },
     permissionButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -377,6 +462,8 @@ const getStyles = colors =>
       borderWidth: 1.5,
       borderColor: 'rgba(255,255,255,0.2)',
     },
+
+    disabledButton: { opacity: 0.6 },
 
     actionButtonActive: {
       backgroundColor: 'rgba(255,255,255,0.95)',
