@@ -10,6 +10,7 @@ import {
   Alert,
   NativeModules,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Camera, useCodeScanner } from 'react-native-vision-camera';
 import {
@@ -23,9 +24,8 @@ import AppHeader from '../components/AppHeader';
 import {
   responsiveHeight as hp,
   responsiveWidth as wp,
-  responsiveFontSize as rf,
 } from 'react-native-responsive-dimensions';
-import { useCameraPermission, useBackCameraDevice } from '../utils/camera';
+import { isAppForeground, useCameraPermission, useBackCameraDevice } from '../utils/camera';
 import { useFeedback } from '../utils/feedback';
 import { interpretGalleryScan } from '../utils/galleryScan';
 import { firstScannableValue } from '../utils/liveScan';
@@ -41,11 +41,14 @@ export default function ModernScannerScreen() {
   const [torchOn, setTorchOn] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(false);
+  const [cameraGeneration, setCameraGeneration] = useState(0);
+  const {width, height} = useWindowDimensions();
+  const frameSize = Math.min(width * 0.74, height * 0.38, 320);
   const isFocused = useIsFocused();
   const isFocusedRef = useRef(isFocused);
 
   const hasPermission = useCameraPermission();
-  const device = useBackCameraDevice(hasPermission);
+  const device = useBackCameraDevice(hasPermission, cameraGeneration);
   const triggerFeedback = useFeedback();
 
   useFocusEffect(
@@ -53,7 +56,7 @@ export default function ModernScannerScreen() {
       isFocusedRef.current = true;
       setGalleryBusy(galleryBusyRef.current);
       setCameraError(false);
-      setCameraActive(AppState.currentState === 'active' && !galleryBusyRef.current);
+      setCameraActive(isAppForeground(AppState.currentState) && !galleryBusyRef.current);
       scannedRef.current = galleryBusyRef.current;
 
       return () => {
@@ -86,7 +89,7 @@ export default function ModernScannerScreen() {
 
   const onScanJS = useCallback(
     value => {
-      if (!value || scannedRef.current || galleryBusyRef.current || !isFocusedRef.current || AppState.currentState !== 'active') return;
+      if (!value || scannedRef.current || galleryBusyRef.current || !isFocusedRef.current || !isAppForeground(AppState.currentState)) return;
       scannedRef.current = true;
       setCameraActive(false);
       setTorchOn(false);
@@ -136,7 +139,7 @@ export default function ModernScannerScreen() {
         setGalleryBusy(false);
         if (!navigated) {
           scannedRef.current = false;
-          setCameraActive(AppState.currentState === 'active');
+          setCameraActive(isAppForeground(AppState.currentState));
         }
       }
     }
@@ -159,27 +162,32 @@ export default function ModernScannerScreen() {
   }, []);
 
   const retryCamera = useCallback(() => {
+    if (!isFocusedRef.current || galleryBusyRef.current) return;
+    setCameraGeneration(generation => generation + 1);
     scannedRef.current = false;
     setCameraError(false);
-    setCameraActive(AppState.currentState === 'active');
+    setCameraActive(isAppForeground(AppState.currentState));
   }, []);
 
   const styles = getStyles(colors);
+  const noDevice = hasPermission === true && !device;
 
   if (!device || !hasPermission || cameraError) {
     const denied = hasPermission === false;
     return (
-      <View style={[styles.root, styles.center]}>
+      <View style={styles.root}>
+      <AppHeader title="Scan" />
+      <View style={styles.center}>
         <MaterialIcons
-          name={denied || cameraError ? 'no-photography' : 'camera-alt'}
+          name={denied || cameraError || noDevice ? 'no-photography' : 'camera-alt'}
           size={hp(7)}
           color={colors.primary}
         />
         <Text style={styles.loadingText}>
-          {cameraError ? 'Camera unavailable' : denied ? 'Camera access required' : 'Initializing camera…'}
+          {cameraError || noDevice ? 'Camera unavailable' : denied ? 'Camera access required' : 'Initializing camera…'}
         </Text>
         <Text style={styles.loadingSubtext}>
-          {cameraError
+          {cameraError || noDevice
             ? 'Try restarting the camera, or scan an image from Gallery.'
             : denied
               ? 'Allow camera access in Settings to scan QR codes.'
@@ -201,9 +209,9 @@ export default function ModernScannerScreen() {
             <Text style={styles.actionLabel}>{galleryBusy ? 'Scanning…' : 'Gallery'}</Text>
           </Pressable>
         )}
-        {cameraError && (
+        {(cameraError || noDevice) && (
           <Pressable accessibilityRole="button" style={styles.permissionButton} onPress={retryCamera}>
-            <Text style={styles.actionLabel}>Retry camera</Text>
+            <Text style={styles.permissionLabel}>Retry camera</Text>
           </Pressable>
         )}
         {denied && (
@@ -211,10 +219,11 @@ export default function ModernScannerScreen() {
             accessibilityRole="button"
             style={styles.permissionButton}
             onPress={() => Linking.openSettings().catch(() => Alert.alert('Unable to open Settings'))}>
-            <MaterialIcons name="settings" color="#fff" size={hp(2.5)} />
-            <Text style={styles.actionLabel}>Open Settings</Text>
+            <MaterialIcons name="settings" color={colors.onPrimary} size={hp(2.5)} />
+            <Text style={styles.permissionLabel}>Open Settings</Text>
           </Pressable>
         )}
+      </View>
       </View>
     );
   }
@@ -224,6 +233,7 @@ export default function ModernScannerScreen() {
   return (
     <View style={styles.root}>
       <Camera
+        key={cameraGeneration}
         codeScanner={codeScanner}
         onError={onCameraError}
         style={StyleSheet.absoluteFillObject}
@@ -232,9 +242,11 @@ export default function ModernScannerScreen() {
         torch={torchOn && device.hasTorch ? 'on' : 'off'}
       />
 
+      <AppHeader title="Scan" />
+
       {/* SCANNER OVERLAY */}
       <View pointerEvents="none" style={styles.overlay}>
-        <View style={styles.scannerBox}>
+        <View style={[styles.scannerBox, {width: frameSize, height: frameSize}]}>
           <View style={[styles.corner, styles.topLeft]} />
           <View style={[styles.corner, styles.topRight]} />
           <View style={[styles.corner, styles.bottomLeft]} />
@@ -243,23 +255,9 @@ export default function ModernScannerScreen() {
         </View>
       </View>
 
-      {/* HEADER */}
-      <AppHeader title="Scan" />
-
       {/* BOTTOM CONTROLS */}
       <View style={styles.bottomContent}>
-        <View style={styles.instructionBox}>
-          <MaterialIcons
-            name="center-focus-strong"
-            size={hp(2.6)}
-            color={colors.primary}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.instructionText}>
-              Point at a QR code or barcode
-            </Text>
-          </View>
-        </View>
+        <Text style={styles.instructionText}>Point at a QR code or barcode</Text>
 
         {/* SCAN CONTROLS */}
         <View style={styles.actionRow}>
@@ -313,7 +311,7 @@ const getStyles = colors =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.backgroundDark },
 
-    center: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp(8), gap: hp(1.5) },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: wp(8), gap: hp(1.5) },
     permissionButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -325,6 +323,8 @@ const getStyles = colors =>
       borderRadius: 12,
       backgroundColor: colors.primary,
     },
+
+    permissionLabel: { color: colors.onPrimary, fontSize: 14, fontWeight: '600' },
 
     loadingText: {
       color: colors.textPrimary,
@@ -341,15 +341,14 @@ const getStyles = colors =>
     },
 
     overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0, 0, 0, 0.14)',
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.12)',
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     scannerBox: {
-      width: wp(72),
-      height: wp(72),
+      maxWidth: '100%',
     },
 
     innerFrame: {
@@ -399,35 +398,17 @@ const getStyles = colors =>
     },
 
     bottomContent: {
-      position: 'absolute',
-      bottom: hp(3.5),
-      left: 0,
-      right: 0,
-      paddingHorizontal: wp(5),
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      backgroundColor: 'rgba(20,30,36,0.94)',
       gap: 12,
-    },
-
-    instructionBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: 'rgba(34,43,52,0.92)',
-      borderRadius: wp(3.5),
-      padding: wp(3.5),
-      gap: wp(2.5),
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.1)',
     },
 
     instructionText: {
       color: '#fff',
-      fontSize: rf(1.6),
+      fontSize: 14,
+      textAlign: 'center',
       fontWeight: '600',
-    },
-
-    subInstruction: {
-      color: 'rgba(255,255,255,0.7)',
-      fontSize: rf(1.3),
-      marginTop: hp(0.2),
     },
 
     actionRow: {
@@ -441,10 +422,12 @@ const getStyles = colors =>
       alignItems: 'center',
       gap: wp(2),
       backgroundColor: 'rgba(34,43,52,0.92)',
-      paddingVertical: hp(1.5),
-      paddingHorizontal: wp(5),
-      borderRadius: wp(3.5),
-      borderWidth: 1.5,
+      minHeight: 52,
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 14,
+      borderWidth: 1,
       borderColor: 'rgba(255,255,255,0.2)',
     },
 

@@ -338,7 +338,8 @@ const getStyles = colors =>
       marginHorizontal: wp(4),
       marginTop: hp(1.5),
       paddingHorizontal: wp(3.5),
-      paddingVertical: hp(0.2),
+      minHeight: 48,
+      paddingVertical: 4,
       borderRadius: wp(3),
       gap: wp(2),
       borderWidth: 1,
@@ -347,7 +348,7 @@ const getStyles = colors =>
 
     searchInput: {
       flex: 1,
-      fontSize: rf(1.5),
+      fontSize: 16,
       color: colors.textPrimary,
       fontWeight: '500',
     },
@@ -362,10 +363,12 @@ const getStyles = colors =>
 
     filterChip: {
       paddingHorizontal: wp(4),
-      paddingVertical: hp(0.8),
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingVertical: 8,
       borderRadius: wp(5),
       backgroundColor: colors.cardDark,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: colors.divider,
     },
 
@@ -375,8 +378,8 @@ const getStyles = colors =>
     },
 
     filterText: {
-      fontSize: rf(1.3),
-      fontWeight: '700',
+      fontSize: 13,
+      fontWeight: '600',
       color: colors.textSecondary,
     },
 

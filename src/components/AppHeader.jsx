@@ -25,7 +25,7 @@ export default function AppHeader({
       <View style={styles.leftSection}>
         {leftIcon && (
           <Pressable style={styles.iconBtn} onPress={onLeftPress} accessibilityRole="button" accessibilityLabel="Go back">
-            <MaterialIcons name={leftIcon} size={hp(3)} color={colors.textPrimary} />
+            <MaterialIcons name={leftIcon} size={24} color={colors.textPrimary} />
           </Pressable>
         )}
       </View>
@@ -41,7 +41,7 @@ export default function AppHeader({
       <View style={styles.rightSection}>
         {rightIcon && (
           <Pressable style={styles.iconBtn} onPress={onRightPress} accessibilityRole="button" accessibilityLabel={rightLabel}>
-            <MaterialIcons name={rightIcon} size={hp(3)} color={colors.textPrimary} />
+            <MaterialIcons name={rightIcon} size={24} color={colors.textPrimary} />
           </Pressable>
         )}
       </View>
@@ -91,6 +91,6 @@ const getStyles = (colors, transparent) =>
       fontSize: 20,
       fontWeight: '600',
       color: colors.textPrimary,
-      letterSpacing: 0.3,
+      letterSpacing: 0,
     },
   });

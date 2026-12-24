@@ -2,9 +2,6 @@ import React, {useContext} from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import {ThemeContext} from '../theme/ThemeContext';
-import {
-  responsiveHeight as hp,
-} from 'react-native-responsive-dimensions';
 
 import ScanStack from './ScanStack';
 import HistoryScreen from '../screens/HistoryScreen';
@@ -24,12 +21,12 @@ export default function MainTabs() {
           backgroundColor: colors.cardDark,
           borderTopColor: colors.divider,
           borderTopWidth: 1,
-          minHeight: 58,
+          minHeight: 62,
           elevation: 0,
         },
 
         tabBarItemStyle: {
-          paddingVertical: hp(0.5),
+          paddingVertical: 5,
         },
         tabBarShowLabel: true,
         tabBarActiveTintColor: colors.primary,
@@ -47,7 +44,7 @@ export default function MainTabs() {
           if (route.name === 'History') icon = 'history';
           if (route.name === 'Settings') icon = 'settings';
 
-          return <MaterialIcons name={icon} size={hp(2.8)} color={color} />;
+          return <MaterialIcons name={icon} size={24} color={color} />;
         },
       })}>
       <Tab.Screen name="Scan" component={ScanStack} />

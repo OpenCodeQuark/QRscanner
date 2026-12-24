@@ -82,8 +82,8 @@ android {
         applicationId "org.opencodequark.scanivoqr"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "1.0.6"
+        versionCode 8
+        versionName "1.0.7"
     }
     splits {
         abi {
@@ -140,6 +140,7 @@ android {
                 signingConfig signingConfigs.release
             }
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
@@ -158,4 +159,6 @@ dependencies {
     }
 }
 
+// The UI uses only MaterialIcons; avoid bundling every icon font.
+project.ext.vectoricons = [iconFontNames: ["MaterialIcons.ttf"]]
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

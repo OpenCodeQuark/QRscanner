@@ -2,35 +2,52 @@ import {Camera, useCameraDevices} from 'react-native-vision-camera';
 import {AppState} from 'react-native';
 import {useEffect, useState} from 'react';
 
+export const isAppForeground = state =>
+  state === 'active' || state == null;
+
+const isGranted = status => status === 'granted' || status === 'authorized';
+
 // null means permission is still being checked (not denied).
 export const useCameraPermission = () => {
   const [hasPermission, setHasPermission] = useState(null);
 
   useEffect(() => {
-    let active = true;
-    const checkPermission = async (request = false) => {
+    let mounted = true;
+    let requesting = false;
+
+    // VisionCamera v4 status reads are synchronous. Ignore foreground events
+    // while Android's permission dialog is open; its result is authoritative.
+    const refresh = () => {
+      if (!mounted || requesting) return;
       try {
-        let status = await Camera.getCameraPermissionStatus();
-        if (request && status !== 'granted' && status !== 'authorized') {
-          status = await Camera.requestCameraPermission();
-        }
-        if (active) {
-          setHasPermission(status === 'granted' || status === 'authorized');
-        }
+        setHasPermission(isGranted(Camera.getCameraPermissionStatus()));
       } catch (_) {
-        if (active) {
-          setHasPermission(false);
-        }
+        setHasPermission(false);
       }
     };
-    checkPermission(true);
-    const subscription = AppState.addEventListener('change', status => {
-      if (status === 'active') {
-        checkPermission(false);
+
+    const initialize = async () => {
+      requesting = true;
+      try {
+        let status = Camera.getCameraPermissionStatus();
+        if (status === 'not-determined') {
+          status = await Camera.requestCameraPermission();
+        }
+        if (mounted) setHasPermission(isGranted(status));
+      } catch (_) {
+        if (mounted) setHasPermission(false);
+      } finally {
+        requesting = false;
       }
+    };
+
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
     });
+    initialize();
+
     return () => {
-      active = false;
+      mounted = false;
       subscription.remove();
     };
   }, []);
@@ -38,9 +55,35 @@ export const useCameraPermission = () => {
   return hasPermission;
 };
 
-export const useBackCameraDevice = hasPermission => {
+export const selectCameraDevice = devices =>
+  devices.find(camera => camera.position === 'back') ||
+  devices.find(camera => camera.position === 'front') || null;
+
+export const useBackCameraDevice = (hasPermission, refreshKey = 0) => {
   const devices = useCameraDevices();
-  if (!hasPermission) return null;
-  return devices.find(camera => camera.position === 'back') ||
-    devices.find(camera => camera.position === 'front') || null;
+  const [foregroundCount, setForegroundCount] = useState(0);
+  const [device, setDevice] = useState(null);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setForegroundCount(count => count + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!hasPermission) {
+      setDevice(null);
+      return;
+    }
+    // Refresh the native snapshot after permission grant, foreground and retry.
+    // These events are intentional effect triggers even if devices is unchanged.
+    try {
+      setDevice(selectCameraDevice(Camera.getAvailableCameraDevices()) ||
+        selectCameraDevice(devices));
+    } catch (_) {
+      setDevice(selectCameraDevice(devices));
+    }
+  }, [hasPermission, devices, foregroundCount, refreshKey]);
+
+  return hasPermission ? device : null;
 };

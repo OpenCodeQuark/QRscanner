@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useMemo } from 'react';
+import React, { useEffect, useContext, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,8 @@ import {
   Linking,
   Share,
   Alert,
-  Modal,
+  NativeModules,
+  Platform,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ThemeContext } from '../theme/ThemeContext';
@@ -34,7 +35,6 @@ export default function ScanResultScreen() {
   const {value, source, timestamp} = route.params || {};
   const qrInfo = useMemo(() => value ? detectQRType(value) : null, [value]);
   const upiSummary = useMemo(() => getUpiSummary(value), [value]);
-  const [upiSheetVisible, setUpiSheetVisible] = useState(false);
 
   useEffect(() => {
     if (value) {
@@ -80,17 +80,24 @@ export default function ScanResultScreen() {
 
   const openUpiApp = async () => {
     const uri = normalizeUpiUri(value);
-    setUpiSheetVisible(false);
     if (!uri) {
       Alert.alert('Invalid UPI code', 'This QR code does not contain a valid UPI payment address.');
       return;
     }
     try {
-      // Android resolves the user's default app or shows an app chooser.
-      // Payment is only initiated after an explicit tap.
-      await Linking.openURL(uri);
-    } catch (_) {
-      Alert.alert('No supported UPI app', 'Install a UPI payment app or copy the payment details.');
+      // Always use Android's OS chooser, even when a default UPI app exists.
+      // Other platforms use their own URL handoff behavior.
+      if (Platform.OS === 'android') {
+        await NativeModules.UpiLauncher.openChooser(uri);
+      } else {
+        await Linking.openURL(uri);
+      }
+    } catch (error) {
+      if (Platform.OS !== 'android' || error?.code === 'NO_UPI_APP') {
+        Alert.alert('No supported UPI app', 'Install a UPI payment app or copy the payment details.');
+      } else {
+        Alert.alert('Unable to open UPI apps', 'Try again or copy the payment details.');
+      }
     }
   };
 
@@ -140,13 +147,46 @@ export default function ScanResultScreen() {
           </View>
         </View>
 
-        {/* SMART ACTION BUTTONS */}
         {qrInfo?.type === 'upi' && (
+          <View style={styles.card}>
+            <Text style={styles.upiTitle}>Review payment details</Text>
+            {upiSummary ? (
+              <>
+                {!!upiSummary.payeeName && (
+                  <View style={styles.upiRow}>
+                    <Text style={styles.upiLabel}>Payee</Text>
+                    <Text style={styles.upiValue} selectable>{upiSummary.payeeName}</Text>
+                  </View>
+                )}
+                <View style={styles.upiRow}>
+                  <Text style={styles.upiLabel}>UPI ID</Text>
+                  <Text style={styles.upiValue} selectable>{upiSummary.upiId}</Text>
+                </View>
+                <View style={styles.upiRow}>
+                  <Text style={styles.upiLabel}>Requested amount</Text>
+                  <Text style={styles.upiValue} selectable>
+                    {upiSummary.amount
+                      ? `${upiSummary.currency} ${upiSummary.amount}`
+                      : 'Enter amount in your UPI app'}
+                  </Text>
+                </View>
+                <Text style={styles.upiCaption}>
+                  Details are from the QR code. Verify the recipient and amount in your UPI app before paying.
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.upiCaption}>This QR code does not contain a valid UPI payment address.</Text>
+            )}
+          </View>
+        )}
+
+        {/* SMART ACTION BUTTONS */}
+        {qrInfo?.type === 'upi' && upiSummary && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open in UPI app"
             style={styles.primaryBtn}
-            onPress={() => setUpiSheetVisible(true)}>
+            onPress={openUpiApp}>
             <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Open in UPI App</Text>
           </Pressable>
@@ -233,55 +273,6 @@ export default function ScanResultScreen() {
 
         <View style={{ height: hp(3) }} />
       </ScrollView>
-      <Modal
-        visible={upiSheetVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setUpiSheetVisible(false)}>
-        <View style={styles.sheetBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFillObject}
-            onPress={() => setUpiSheetVisible(false)}
-            accessibilityLabel="Close UPI options"
-          />
-          <View style={styles.sheetContent}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>Open with UPI app</Text>
-            <Text style={styles.sheetCaption}>
-              Review the details, then verify the payee and amount in your UPI app.
-            </Text>
-            {upiSummary && (
-              <View style={styles.upiDetails}>
-                {!!upiSummary.payeeName && (
-                  <Text style={styles.upiDetailText} selectable>
-                    Payee: {upiSummary.payeeName}
-                  </Text>
-                )}
-                <Text style={styles.upiDetailText} selectable>
-                  UPI ID: {upiSummary.upiId}
-                </Text>
-                {!!upiSummary.amount && (
-                  <Text style={styles.upiDetailText}>
-                    Requested amount: {upiSummary.currency} {upiSummary.amount}
-                  </Text>
-                )}
-              </View>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              style={styles.primaryBtn}
-              onPress={openUpiApp}>
-              <MaterialIcons name="account-balance-wallet" size={hp(2.4)} color={colors.onPrimary} />
-              <Text style={styles.primaryBtnText}>Choose UPI App</Text>
-            </Pressable>
-            <Pressable
-              style={styles.scanAgainBtn}
-              onPress={() => setUpiSheetVisible(false)}>
-              <Text style={styles.scanAgainText}>Cancel</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -291,50 +282,30 @@ export default function ScanResultScreen() {
 const getStyles = colors =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.backgroundDark },
-    sheetBackdrop: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: 'rgba(0,0,0,0.58)',
-    },
-    sheetContent: {
-      backgroundColor: colors.cardDark,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      paddingHorizontal: 24,
-      paddingTop: 12,
-      paddingBottom: 30,
-    },
-    upiDetails: {
-      borderRadius: 12,
-      backgroundColor: colors.backgroundDark,
-      padding: 14,
-      marginBottom: 18,
-      gap: 8,
-    },
-    upiDetailText: {
+    upiTitle: {
       color: colors.textPrimary,
-      fontSize: 14,
-      lineHeight: 20,
-    },
-    sheetHandle: {
-      alignSelf: 'center',
-      width: 40,
-      height: 4,
-      borderRadius: 4,
-      backgroundColor: colors.textSecondary,
-      marginBottom: 24,
-    },
-    sheetTitle: {
-      color: colors.textPrimary,
-      fontSize: 20,
+      fontSize: 18,
       fontWeight: '700',
-      marginBottom: 8,
+      marginBottom: 12,
     },
-    sheetCaption: {
+    upiRow: {
+      paddingVertical: 8,
+      gap: 4,
+    },
+    upiLabel: {
       color: colors.textSecondary,
-      fontSize: 14,
-      lineHeight: 21,
-      marginBottom: 22,
+      fontSize: 13,
+    },
+    upiValue: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '500',
+    },
+    upiCaption: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 19,
+      marginTop: 12,
     },
 
     content: {
@@ -370,11 +341,8 @@ const getStyles = colors =>
       borderRadius: wp(4),
       padding: wp(4),
       marginBottom: hp(2.5),
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-      elevation: 2,
+      borderWidth: 1,
+      borderColor: colors.divider,
     },
 
     cardHeader: {
@@ -416,16 +384,17 @@ const getStyles = colors =>
 
     valueText: {
       color: colors.textPrimary,
-      fontSize: rf(1.6),
+      fontSize: 16,
       fontWeight: '500',
-      lineHeight: hp(2.8),
+      lineHeight: 24,
     },
 
     primaryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      height: hp(6),
+      minHeight: 52,
+      paddingVertical: 12,
       borderRadius: wp(3),
       backgroundColor: colors.primary,
       marginBottom: hp(2),
@@ -451,7 +420,8 @@ const getStyles = colors =>
 
     secondaryBtn: {
       flex: 1,
-      height: hp(5.5),
+      minHeight: 48,
+      paddingVertical: 12,
       borderRadius: wp(3),
       borderWidth: 1.5,
       borderColor: colors.primary,
