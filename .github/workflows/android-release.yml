@@ -1,0 +1,90 @@
+name: Android release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scanivoqr-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - run: npm ci
+      - run: |
+          npm run lint
+          npx tsc --noEmit
+          npm test -- --watch=false --runInBand
+      - name: Restore signing key from GitHub Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for value in "$KEYSTORE_BASE64" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD"; do
+            test -n "$value" || { echo "::error::Missing Android signing secrets"; exit 1; }
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/scanivoqr-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/scanivoqr-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed APK and AAB
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+      - name: Verify signed artifacts
+        run: |
+          set -euo pipefail
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          jarsigner -verify "$AAB"
+          mkdir -p release-assets
+          count=0
+          while IFS= read -r -d '' APK; do
+            test -s "$APK"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='5' versionName='1.0.4'"
+            cp "$APK" "release-assets/scanivoqr-1.0.4-$(basename "$APK")"
+            count=$((count + 1))
+          done < <(find android/app/build/outputs/apk/release -name '*release*.apk' -print0)
+          test "$count" -gt 0
+          cp "$AAB" release-assets/scanivoqr-1.0.4.aab
+          (cd release-assets && sha256sum *.apk *.aab > SHA256SUMS.txt)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create android-v1.0.4 release-assets/* \
+            --target "$GITHUB_SHA" \
+            --title "ScanivoQR 1.0.4 (Build 5)" \
+            --notes "Signed APK and AAB; version 1.0.4, build 5. Source archives are provided by GitHub." \
+            --latest
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/scanivoqr-release.jks"
