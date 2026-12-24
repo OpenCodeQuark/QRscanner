@@ -243,11 +243,11 @@ const getStyles = colors =>
 
     sectionTitle: {
       marginLeft: wp(4),
-      marginTop: hp(3.5),
+      marginTop: 24,
       marginBottom: hp(1),
-      fontSize: rf(1.4),
-      fontWeight: '700',
-      letterSpacing: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      letterSpacing: 0.3,
       color: colors.textSecondary,
     },
 
@@ -289,7 +289,7 @@ const getStyles = colors =>
     },
 
     rowLabel: {
-      fontSize: rf(1.9),
+      fontSize: 16,
       fontWeight: '500',
       color: colors.textPrimary,
     },
@@ -304,15 +304,16 @@ const getStyles = colors =>
 
     themeBtn: {
       flex: 1,
-      paddingVertical: hp(1),
-      borderRadius: wp(2.5),
+      paddingVertical: 12,
+      minHeight: 44,
+      borderRadius: 10,
       alignItems: 'center',
     },
 
     themeBtnActive: { backgroundColor: colors.cardDark },
 
     themeText: {
-      fontSize: rf(1.6),
+      fontSize: 14,
       fontWeight: '600',
       color: colors.textSecondary,
     },

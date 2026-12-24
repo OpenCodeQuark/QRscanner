@@ -370,11 +370,8 @@ const getStyles = colors =>
       borderRadius: wp(4),
       padding: wp(4),
       marginBottom: hp(2.5),
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-      elevation: 2,
+      borderWidth: 1,
+      borderColor: colors.divider,
     },
 
     cardHeader: {
@@ -416,16 +413,17 @@ const getStyles = colors =>
 
     valueText: {
       color: colors.textPrimary,
-      fontSize: rf(1.6),
+      fontSize: 16,
       fontWeight: '500',
-      lineHeight: hp(2.8),
+      lineHeight: 24,
     },
 
     primaryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      height: hp(6),
+      minHeight: 52,
+      paddingVertical: 12,
       borderRadius: wp(3),
       backgroundColor: colors.primary,
       marginBottom: hp(2),
@@ -451,7 +449,8 @@ const getStyles = colors =>
 
     secondaryBtn: {
       flex: 1,
-      height: hp(5.5),
+      minHeight: 48,
+      paddingVertical: 12,
       borderRadius: wp(3),
       borderWidth: 1.5,
       borderColor: colors.primary,
