@@ -71,7 +71,10 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease -PscanivoqrAllowUnsignedRelease=true
+          # AAB first, without APK ABI splits; APKs next, with splits enabled.
+          ./gradlew --no-daemon --stacktrace :app:bundleRelease -PscanivoqrAllowUnsignedRelease=true
+          test -s app/build/outputs/bundle/release/app-release.aab
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease -PscanivoqrAllowUnsignedRelease=true
       - name: Verify release outputs
         run: |
           test -s android/app/build/outputs/bundle/release/app-release.aab

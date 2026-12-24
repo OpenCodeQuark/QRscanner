@@ -72,6 +72,17 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// AGP 8.9+ cannot package an AAB with APK ABI splits enabled
+// (https://issuetracker.google.com/issues/402800800).
+// Request bundle and assemble in separate Gradle invocations.
+def requestedTasks = gradle.startParameter.taskNames.collect {
+    it.tokenize(":").last().toLowerCase(java.util.Locale.ROOT)
+}
+def buildingAppBundle = requestedTasks.any { it.startsWith("bundle") }
+if (buildingAppBundle && requestedTasks.any { it.startsWith("assemble") }) {
+    throw new GradleException("Build the AAB and APKs separately: run :app:bundleRelease, then :app:assembleRelease.")
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -87,7 +98,7 @@ android {
     }
     splits {
         abi {
-            enable true
+            enable(!buildingAppBundle)
             reset()
             include "armeabi-v7a", "arm64-v8a"
             universalApk true
@@ -100,8 +111,7 @@ android {
     def credentials = [releaseStorePath, releaseStorePassword, releaseAlias, releaseKeyPassword]
     def hasReleaseCredentials = credentials.every { it }
     def allowUnsigned = providers.gradleProperty("scanivoqrAllowUnsignedRelease").orNull == "true"
-    def releaseTasks = gradle.startParameter.taskNames.any {
-        def task = it.tokenize(":").last().toLowerCase()
+    def releaseTasks = requestedTasks.any { task ->
         task.contains("release") || task in ["assemble", "bundle", "build"]
     }
     if (releaseTasks) {

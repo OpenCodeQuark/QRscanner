@@ -8,6 +8,18 @@ Baseline from public GitHub release 1.0.6 (build 7), decimal MB:
 
 The universal file combines native libraries; a smaller architecture-specific APK is already available. The AAB is not the actual per-device Play download size. Keep all existing supported architectures, offline ML Kit decoding and gallery support. Resource shrinking and restricting the Gradle icon-font copy to MaterialIcons target resources rather than functionality; CI reports compressed sizes by category. Compare the new CI size report with the baseline before release. Do not assume a reduction until measured.
 
+## Build and packaging
+
+AGP 8.9+ can fail in `:app:buildReleasePreBundle` when APK ABI splits are enabled (Google issue 402800800). Keep the resource shrinker, but use separate invocations: build the AAB with APK splits disabled first, then build architecture-specific and universal APKs with splits enabled. Both release and verification workflows use this same sequence.
+
+```sh
+cd android
+./gradlew :app:bundleRelease
+./gradlew :app:assembleRelease
+```
+
+For unsigned local verification only, append `-PscanivoqrAllowUnsignedRelease=true` to each command. Production releases still require the configured signing environment and validate the generated certificates and APK metadata. No signing credential, version, or application ID changes are needed to retry the failed 1.0.7 release.
+
 ## Device acceptance checklist
 1. Fresh install: open scanner, grant first camera permission, scan without restarting.
 2. Deny first request; Gallery remains available. Grant from Settings, return, scan.
