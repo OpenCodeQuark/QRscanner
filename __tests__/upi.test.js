@@ -22,6 +22,18 @@ describe('UPI QR handling', () => {
       .toEqual({upiId: 'merchant@bank', payeeName: 'Local Shop', amount: '25.50', currency: 'INR'});
   });
 
+  it('shows a static QR without an amount and decodes the payee name', () => {
+    expect(getUpiSummary('upi://pay?pa=shop%40bank&pn=Local%20Shop'))
+      .toEqual({upiId: 'shop@bank', payeeName: 'Local Shop', amount: '', currency: 'INR'});
+  });
+
+  it('rejects ambiguous duplicate payment parameters', () => {
+    const ambiguous = 'upi://pay?pa=shop@bank&PA=other@bank';
+    expect(normalizeUpiUri(ambiguous)).toBeNull();
+    expect(getUpiSummary(ambiguous)).toBeNull();
+    expect(normalizeUpiUri('upi://pay?pa=shop@bank&am=10&am=100')).toBeNull();
+  });
+
   it('rejects malformed payment links', () => {
     expect(normalizeUpiUri('upi://pay?pn=Missing Payee')).toBeNull();
     expect(normalizeUpiUri('https://example.com')).toBeNull();

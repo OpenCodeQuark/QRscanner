@@ -20,9 +20,9 @@ const back = {id: 'back', position: 'back'};
 const front = {id: 'front', position: 'front'};
 const emptyDevices = [];
 
-function Probe() {
+function Probe({refreshKey = 0}) {
   const permission = useCameraPermission();
-  const device = useBackCameraDevice(permission);
+  const device = useBackCameraDevice(permission, refreshKey);
   observed = {permission, device};
   return null;
 }
@@ -82,4 +82,25 @@ test('denied permission does not prompt repeatedly, and Settings grant works', a
     listeners.forEach(callback => callback('active'));
   });
   expect(observed).toEqual({permission: true, device: back});
+});
+
+test('foreground and manual retry re-enumerate devices while permission stays granted', async () => {
+  Camera.getCameraPermissionStatus.mockReturnValue('granted');
+  Camera.getAvailableCameraDevices.mockReturnValue([]);
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Probe />);
+  });
+  expect(observed).toEqual({permission: true, device: null});
+
+  Camera.getAvailableCameraDevices.mockReturnValue([front]);
+  await ReactTestRenderer.act(async () => {
+    listeners.forEach(callback => callback('active'));
+  });
+  expect(observed.device).toBe(front);
+
+  Camera.getAvailableCameraDevices.mockReturnValue([front, back]);
+  await ReactTestRenderer.act(async () => {
+    renderer.update(<Probe refreshKey={1} />);
+  });
+  expect(observed.device).toBe(back);
 });

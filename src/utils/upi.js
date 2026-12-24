@@ -22,6 +22,7 @@ export function normalizeUpiUri(input) {
     }
   }
   const normalized = [];
+  const seenKeys = new Set();
   let payee = '';
   for (const part of parts) {
     if (!part) continue;
@@ -29,6 +30,11 @@ export function normalizeUpiUri(input) {
     if (separator <= 0) return null;
     const key = part.slice(0, separator);
     if (!/^[a-z][a-z0-9]*$/i.test(key)) return null;
+    const canonicalKey = key.toLowerCase();
+    // Duplicate payment parameters can make the review disagree with the
+    // receiving app's interpretation. Treat ambiguous links as invalid.
+    if (seenKeys.has(canonicalKey)) return null;
+    seenKeys.add(canonicalKey);
     const rawValue = part.slice(separator + 1);
     let decoded;
     try {

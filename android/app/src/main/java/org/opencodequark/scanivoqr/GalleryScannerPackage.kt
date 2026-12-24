@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class GalleryScannerPackage : ReactPackage {
     override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-        listOf(GalleryScannerModule(context))
+        listOf(GalleryScannerModule(context), UpiLauncherModule(context))
 
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
         emptyList()

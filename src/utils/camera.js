@@ -1,6 +1,6 @@
 import {Camera, useCameraDevices} from 'react-native-vision-camera';
 import {AppState} from 'react-native';
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 export const isAppForeground = state =>
   state === 'active' || state == null;
@@ -62,6 +62,7 @@ export const selectCameraDevice = devices =>
 export const useBackCameraDevice = (hasPermission, refreshKey = 0) => {
   const devices = useCameraDevices();
   const [foregroundCount, setForegroundCount] = useState(0);
+  const [device, setDevice] = useState(null);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') setForegroundCount(count => count + 1);
@@ -69,15 +70,20 @@ export const useBackCameraDevice = (hasPermission, refreshKey = 0) => {
     return () => subscription.remove();
   }, []);
 
-  return useMemo(() => {
-    if (!hasPermission) return null;
-    // The initial device hook snapshot may predate the permission dialog.
-    // Re-enumerate on grant, foreground and manual retry.
+  useEffect(() => {
+    if (!hasPermission) {
+      setDevice(null);
+      return;
+    }
+    // Refresh the native snapshot after permission grant, foreground and retry.
+    // These events are intentional effect triggers even if devices is unchanged.
     try {
-      return selectCameraDevice(Camera.getAvailableCameraDevices()) ||
-        selectCameraDevice(devices);
+      setDevice(selectCameraDevice(Camera.getAvailableCameraDevices()) ||
+        selectCameraDevice(devices));
     } catch (_) {
-      return selectCameraDevice(devices);
+      setDevice(selectCameraDevice(devices));
     }
   }, [hasPermission, devices, foregroundCount, refreshKey]);
+
+  return hasPermission ? device : null;
 };

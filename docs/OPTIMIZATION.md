@@ -15,6 +15,7 @@ The universal file combines native libraries; a smaller architecture-specific AP
 4. Scan QR and supported barcodes; cancel gallery picker then scan again, import valid/invalid images, toggle flashlight.
 5. Check history, result actions, settings, developer credit, light/dark mode and large text on small and large screens.
 6. Test signed APK update from GitHub 1.0.6; test Play update through the same track. Do not cross-update different signing certificates.
-7. Check native alignment, unsigned build verification, release signer fingerprint and version metadata. No change to production signing credentials or application ID.
+7. Scan a valid UPI QR from camera, Gallery and History: review the payee, ID and optional amount directly below the raw result. Tap Open in UPI App once; Android should show the system chooser, including when a default handler exists. Check cancel, no compatible app, and invalid QR. Confirm the app never submits payment automatically.
+8. Check native alignment, unsigned build verification, release signer fingerprint and version metadata. No change to production signing credentials or application ID.
 
 This change is intentionally on a separate branch. Device tests and actual size reductions require verification before merging.
