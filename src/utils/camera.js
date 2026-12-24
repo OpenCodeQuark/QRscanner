@@ -9,9 +9,7 @@ export const isAppForeground = state =>
 const isGranted = status => status === 'granted' || status === 'authorized';
 const CAMERA_PROMPT_KEY = '@camera_permission_requested';
 
-const readPermission = async () => Platform.OS === 'android'
-  ? PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA)
-  : isGranted(Camera.getCameraPermissionStatus());
+const readAndroidPermission = () => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
 
 // null means permission is still being checked (not denied).
 export const useCameraPermission = () => {
@@ -22,12 +20,15 @@ export const useCameraPermission = () => {
     let requesting = false;
     let initialized = false;
     let refreshing = false;
+    let appState = AppState.currentState;
 
     const refresh = async () => {
       if (!mounted || requesting || refreshing) return;
       refreshing = true;
       try {
-        const granted = await readPermission();
+        const granted = Platform.OS === 'android'
+          ? await readAndroidPermission()
+          : isGranted(Camera.getCameraPermissionStatus());
         if (mounted && !requesting) setHasPermission(granted);
       } catch (_) {
         if (mounted && !requesting) setHasPermission(false);
@@ -37,15 +38,17 @@ export const useCameraPermission = () => {
     };
 
     const initialize = async () => {
-      if (!mounted || initialized || requesting || !isAppForeground(AppState.currentState)) return;
+      if (!mounted || initialized || requesting || !isAppForeground(appState)) return;
       requesting = true;
       try {
-        let granted = await readPermission();
+        let granted = Platform.OS === 'android'
+          ? await readAndroidPermission()
+          : isGranted(Camera.getCameraPermissionStatus());
         if (Platform.OS === 'android') {
           // Android may report "denied" even before the first request.
           // Persist a marker so a refusal is not automatically prompted on every launch.
           const prompted = await AsyncStorage.getItem(CAMERA_PROMPT_KEY).catch(() => null);
-          if (!mounted || !isAppForeground(AppState.currentState)) return;
+          if (!mounted || !isAppForeground(appState)) return;
           if (!granted && !prompted) {
             granted = isGranted(await Camera.requestCameraPermission());
           }
@@ -63,6 +66,7 @@ export const useCameraPermission = () => {
     };
 
     const subscription = AppState.addEventListener('change', state => {
+      appState = state;
       if (state === 'active') {
         if (initialized) refresh();
         else initialize();

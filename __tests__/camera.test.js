@@ -20,6 +20,7 @@ jest.mock('react-native-vision-camera', () => ({
 }));
 
 const originalPlatform = Platform.OS;
+const originalAppState = AppState.currentState;
 let listeners;
 let renderer;
 let observed;
@@ -37,6 +38,7 @@ function Probe({refreshKey = 0}) {
 beforeEach(() => {
   jest.clearAllMocks();
   Platform.OS = 'ios';
+  AppState.currentState = 'active';
   AsyncStorage.getItem.mockResolvedValue(null);
   AsyncStorage.setItem.mockResolvedValue(undefined);
   listeners = new Set();
@@ -54,6 +56,7 @@ afterEach(async () => {
     renderer = null;
   }
   Platform.OS = originalPlatform;
+  AppState.currentState = originalAppState;
   jest.restoreAllMocks();
 });
 
@@ -124,6 +127,7 @@ test('Android requests on first startup even if the camera initially reports den
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<Probe />);
   });
+  await ReactTestRenderer.act(async () => {});
   expect(observed.permission).toBe(true);
   expect(Camera.requestCameraPermission).toHaveBeenCalledTimes(1);
   expect(AsyncStorage.setItem).toHaveBeenCalledWith('@camera_permission_requested', '1');
@@ -136,11 +140,28 @@ test('Android does not automatically re-prompt after a prior denial', async () =
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<Probe />);
   });
+  await ReactTestRenderer.act(async () => {});
   expect(observed.permission).toBe(false);
   expect(Camera.requestCameraPermission).not.toHaveBeenCalled();
   check.mockResolvedValue(true);
   await ReactTestRenderer.act(async () => {
     listeners.forEach(callback => callback('active'));
   });
+  expect(observed.permission).toBe(true);
+});
+
+test('waits for first foreground when the application starts inactive', async () => {
+  AppState.currentState = 'background';
+  Camera.getCameraPermissionStatus.mockReturnValue('not-determined');
+  Camera.requestCameraPermission.mockResolvedValue('granted');
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Probe />);
+  });
+  expect(Camera.requestCameraPermission).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => {
+    AppState.currentState = 'active';
+    listeners.forEach(callback => callback('active'));
+  });
+  expect(Camera.requestCameraPermission).toHaveBeenCalledTimes(1);
   expect(observed.permission).toBe(true);
 });
